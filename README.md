@@ -1,8 +1,8 @@
 # OrarPro v2
 
-A schedule generator built from small modules. Three exist so far: **availability**
-(who can work, and when), **demand** (how many are needed, and whether enough are available) and the
-**schedule** (who works when, assigned by hand, with everything that is wrong with it). No login, no database, no solver.
+A schedule generator built from small modules. Four exist so far: **availability**
+(who can work, and when), **demand** (how many are needed, and whether enough are available) the
+**schedule** (who works when, with everything that is wrong with it) and the **generator** (fills the schedule). No login, no database, no solver.
 
 The old version is on the `old` branch.
 
@@ -33,6 +33,9 @@ With Docker: `docker compose up --build`, then http://localhost:8080
   inherited limits apply, so the strictest wins.
 - **Assignment**: a resource filling a demand in a slot on a date. Bad ones are allowed and reported
   (`src/engine/schedule.ts`), never blocked.
+- **Placeholder**: a place nobody fills, i.e. below a demand's minimum. Not stored, only counted.
+- **Generator** (`src/engine/generate.ts`): fills the empty places with as few placeholders as possible. Never
+  breaks a rule, keeps what is already there. Runs in the browser with HiGHS (WebAssembly), in a worker.
 
 Full example: [`src/example.json`](src/example.json). Exports use the same format. "Generic" in
 it is a small, abstract organization with one case of every feature; extend it first, tests run on it.
@@ -51,5 +54,5 @@ it is a small, abstract organization with one case of every feature; extend it f
 1. ~~Availability~~
 2. ~~Demand~~
 3. ~~Schedule by hand, with limits: hours per day and week, rest, days in a row~~
-4. The solver: fills the schedule without breaking any rule or limit
+4. ~~Generator~~
 5. Preferences

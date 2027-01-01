@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { dateRange } from '../engine/calendar'
 import { candidates } from '../engine/demand'
+import { generate } from '../engine/generate'
 import { hoursBetween, hoursInWeek, problems, problemsAdded, sameAssignment, schedule, type Problem, type ScheduleRow } from '../engine/schedule'
 import { orgNodes } from '../engine/tree'
-import type { Assignment, TreeNode, Workspace } from '../engine/types'
+import type { Assignment, Demand, TreeNode, Workspace } from '../engine/types'
 import { DateHeader, formatSlotDate } from './DateHeader'
 import { amount, kindText, ownerName } from './DemandPage'
+import { solve } from './solve'
 
 interface Props {
   ws: Workspace
@@ -20,14 +22,19 @@ interface Picked {
   date: string
 }
 
-/** Who works when. Filled in by hand; every mistake is allowed, and shown. */
+/** Who works when. Generated, filled in by hand, or both. By hand every mistake is allowed, and shown. */
 export function SchedulePage({ ws, org, period, onChange }: Props) {
   const [view, setView] = useState<'demand' | 'people'>('demand')
   const [picked, setPicked] = useState<Picked | null>(null)
+  const [running, setRunning] = useState(false)
+  const [message, setMessage] = useState('')
   const rows = schedule(ws, org.id)
   const found = problems(ws, org.id)
   const cells = rows.flatMap((r) => r.days.flatMap((d) => d.slots))
   const covered = cells.filter((c) => c.status !== 'short').length
+  const placeholders = rows.filter((r) => !r.demand.shared)
+    .flatMap((r) => r.days.flatMap((d) => d.slots.map((s) => missing(r.demand, s.assigned.length))))
+    .reduce((a, b) => a + b, 0)
 
   const demandIds = new Set(rows.map((r) => r.demand.id))
   const inPeriod = (a: Assignment) => demandIds.has(a.demandId) && a.date >= ws.calendar.start && a.date <= ws.calendar.end
@@ -36,7 +43,23 @@ export function SchedulePage({ ws, org, period, onChange }: Props) {
   const isBad = (a: Omit<Assignment, 'demandId'>) =>
     found.some((p) => p.assignments.some((x) => x.resourceId === a.resourceId && x.slotId === a.slotId && x.date === a.date))
 
+  async function fill() {
+    setRunning(true)
+    setMessage('')
+    try {
+      const { assignments, optimal } = await generate(ws, org.id, solve)
+      onChange({ ...ws, assignments: [...ws.assignments, ...assignments] })
+      setMessage(assignments.length === 0
+        ? 'Nobody else can be added without breaking a rule.'
+        : `Filled ${assignments.length} places. ${optimal ? 'No schedule has fewer empty ones.' : 'Time ran out: a better schedule may exist.'}`)
+    } catch (error) {
+      setMessage(`The schedule could not be generated. ${error instanceof Error ? error.message : ''}`)
+    }
+    setRunning(false)
+  }
+
   function toggle(assignment: Assignment) {
+    setMessage('')
     const exists = ws.assignments.some((a) => sameAssignment(a, assignment))
     onChange({ ...ws, assignments: exists ? ws.assignments.filter((a) => !sameAssignment(a, assignment)) : [...ws.assignments, assignment] })
   }
@@ -52,16 +75,24 @@ export function SchedulePage({ ws, org, period, onChange }: Props) {
           <h1>Schedule</h1>
           <div className="actions">
             {period}
+            <button className="primary" disabled={running} title="Fills the empty places and keeps the rest" onClick={() => void fill()}>
+              {running ? 'Generating…' : 'Generate'}
+            </button>
             <button
-              disabled={assigned === 0}
-              onClick={() => window.confirm(`Remove all ${assigned} assignments in this period?`) && onChange({ ...ws, assignments: ws.assignments.filter((a) => !inPeriod(a)) })}
+              disabled={assigned === 0 || running}
+              onClick={() => {
+                if (!window.confirm(`Remove all ${assigned} assignments in this period?`)) return
+                setMessage('')
+                onChange({ ...ws, assignments: ws.assignments.filter((a) => !inPeriod(a)) })
+              }}
             >Clear</button>
           </div>
         </div>
         <p>
-          {covered} of {cells.length} minimums covered ·{' '}
+          {covered} of {cells.length} minimums covered · {placeholders} {placeholders === 1 ? 'placeholder' : 'placeholders'} ·{' '}
           <span className={found.length > 0 ? 'field-error' : undefined}>{found.length} {found.length === 1 ? 'problem' : 'problems'}</span>
         </p>
+        {message && <p role="status">{message}</p>}
         {found.length > 0 && <ProblemList ws={ws} found={found} onPick={(p) => { setView('demand'); setPicked(p) }} />}
       </section>
 
@@ -73,11 +104,14 @@ export function SchedulePage({ ws, org, period, onChange }: Props) {
         {view === 'demand'
           ? <DemandTable ws={ws} rows={rows} picked={picked} isBad={isBad} onPick={setPicked} />
           : <PeopleTable ws={ws} org={org} isBad={isBad} />}
-        {view === 'demand' && <AssignPanel ws={ws} rows={rows} picked={picked} found={found} onToggle={toggle} onClose={() => setPicked(null)} />}
+        {view === 'demand' && <AssignPanel ws={ws} rows={rows} picked={picked} found={found} onToggle={(a) => !running && toggle(a)} onClose={() => setPicked(null)} />}
       </section>
     </>
   )
 }
+
+/** Places nobody fills yet. */
+const missing = (demand: Demand, assigned: number) => Math.max(0, demand.min - assigned)
 
 function ProblemList({ ws, found, onPick }: { ws: Workspace; found: Problem[]; onPick: (picked: Picked) => void }) {
   return (
@@ -121,6 +155,9 @@ function DemandTable({ ws, rows, picked, isBad, onPick }: { ws: Workspace; rows:
                         {!demand.shared && assigned.map((r) => (
                           <span key={r.id} className={isBad({ resourceId: r.id, slotId: slot.id, date }) ? 'who bad' : 'who'}>{r.name}</span>
                         ))}
+                        {!demand.shared && missing(demand, assigned.length) > 0 && (
+                          <span className="who placeholder">? × {missing(demand, assigned.length)}</span>
+                        )}
                       </button>
                     )
                   })}
@@ -175,6 +212,9 @@ function AssignPanel({ ws, rows, picked, found, onToggle, onClose }: PanelProps)
         </p>
       ) : (
         <div className="people">
+          {missing(demand, assigned.length) > 0 && (
+            <span className="placeholder-chip">? {missing(demand, assigned.length)} {missing(demand, assigned.length) === 1 ? 'placeholder' : 'placeholders'}: choose who takes the place</span>
+          )}
           {people.length === 0 && <p className="empty">Nobody matches what is needed.</p>}
           {people.map(({ resource, assignment, issues, on, hours }) => (
             <button

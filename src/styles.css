@@ -156,6 +156,9 @@ tr.group > th:first-child { position: static; background: var(--primary-soft); c
 .cell.below-ideal, .cell.below-ideal:hover { background: #fffbeb; border-color: #fde68a; color: #92400e; }
 .cell.short, .cell.short:hover { background: var(--bad-soft); border-color: var(--bad-line); color: var(--bad); }
 .cell[aria-pressed='true'] { outline: 2px solid var(--primary); outline-offset: -1px; }
+/* A place nobody fills yet. */
+.cell .who.placeholder { margin-top: 2px; padding: 0 6px; border: 1px dashed currentColor; border-radius: 4px; color: inherit; }
+.placeholder-chip { padding: 4px 10px; border: 1px dashed var(--bad); border-radius: 8px; color: var(--bad); font-size: 13px; align-self: center; }
 .assign { position: sticky; bottom: 0; z-index: 2; max-height: 45vh; overflow: auto; display: grid; gap: 10px; margin: 0 -16px -16px; padding: 14px 16px; background: #fff; border-top: 2px solid var(--primary); border-radius: 0 0 12px 12px; box-shadow: 0 -6px 16px rgb(0 0 0 / .08); }
 .people { display: flex; flex-wrap: wrap; gap: 6px; }
 .people button { font-size: 13px; padding: 4px 10px; text-align: left; }
