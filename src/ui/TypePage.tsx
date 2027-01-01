@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { defaultTags, resourcesOf, tagsError } from '../engine/resourceTypes'
+import { describeRule } from '../engine/rules'
 import { orgNodes, placesFor } from '../engine/tree'
 import type { Resource, ResourceType, TreeNode, Workspace } from '../engine/types'
 import { Field } from './Field'
@@ -17,6 +18,7 @@ interface Props {
 
 /** Everything about one type in an organization: its resources and its tags. */
 export function TypePage({ ws, org, type, onChange }: Props) {
+  const [openId, setOpenId] = useState<string | null>(null)
   const places = placesFor(ws, org.id, type.id)
   const resources = resourcesOf(ws, type.id).filter((r) => places.some((n) => n.id === r.nodeId))
   const used = resourcesOf(ws, type.id).length
@@ -44,15 +46,23 @@ export function TypePage({ ws, org, type, onChange }: Props) {
       </section>
 
       {resources.length > 0 && (
-        <section className="card">
-          {resources.map((resource) => (
-            <div key={resource.id} className="item">
+        <section className="card resource-list">
+          {resources.map((resource) => resource.id !== openId ? (
+            <button key={resource.id} className="resource-row" aria-label={`Edit ${resource.name}`} onClick={() => setOpenId(resource.id)}>
+              <strong>{resource.name}</strong>
+              <span>{type.tags.map((tag) => resource.tags[tag.key].join(', ')).join(' · ')}</span>
+              {places.length > 1 && <span>{places.find((n) => n.id === resource.nodeId)!.name}</span>}
+              <span className="rule-text">{resource.rules.map(describeRule).join('; ')}</span>
+            </button>
+          ) : (
+            <div key={resource.id} className="resource-editor">
               <div className="item-head">
                 <Field label="Resource name" value={resource.name} onSave={(name) => patch(resource.id, { name })} />
                 <button
-                  className="icon" aria-label={`Delete resource ${resource.name}`}
+                  className="danger" aria-label={`Delete resource ${resource.name}`}
                   onClick={() => onChange({ ...ws, resources: ws.resources.filter((r) => r.id !== resource.id) })}
-                >×</button>
+                >Delete</button>
+                <button onClick={() => setOpenId(null)}>Done</button>
               </div>
               <div className="tag-inputs">
                 {type.tags.map((tag) => (

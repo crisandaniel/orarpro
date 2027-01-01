@@ -32,7 +32,7 @@ Full example: [`src/example.json`](src/example.json). Exports use the same forma
 ## Adding things
 
 - **New condition** (e.g. "during school breaks"): its type in `When` (`src/engine/types.ts`), an entry
-  in `CONDITIONS` (`src/engine/rules.ts`) and one in `CHOICES` (`src/ui/RuleEditor.tsx`).
+  in `CONDITIONS` (`src/engine/rules.ts`) and its input in `src/ui/RuleEditor.tsx`.
 - **New rule type**: its type in `Rule` and an entry in `RULES`.
 
 `src/engine/` does not depend on the UI. New features get their own page: a section in `Section`

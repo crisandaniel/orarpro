@@ -40,6 +40,14 @@ const CONDITIONS: { [K in keyof Required<When>]: ConditionDef<NonNullable<When[K
     isValid: isDate,
     describe: (date) => `on ${formatDate(date)} ${date.slice(0, 4)}`,
   },
+  dates: {
+    matches: ({ from, to }, at) => from <= at.date && at.date <= to,
+    isValid: (v) => {
+      const d = v as { from?: unknown; to?: unknown } | null
+      return typeof d === 'object' && d !== null && isDate(d.from) && isDate(d.to) && d.from <= d.to
+    },
+    describe: ({ from, to }) => `from ${formatDate(from)} ${from.slice(0, 4)} to ${formatDate(to)} ${to.slice(0, 4)}`,
+  },
   time: {
     matches: (time, at) => timesOverlap(time, { from: at.slot.start, to: at.slot.end }),
     isValid: (v) => {

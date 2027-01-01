@@ -3,14 +3,25 @@ import { DAY_LABELS, describeRule, ruleError } from '../engine/rules'
 import type { Day, Rule, When } from '../engine/types'
 import { newId } from './storage'
 
-type Choice = keyof When
+type Condition = keyof When
 
-const CHOICES: Record<Choice, string> = {
+const CHOICES: Record<Condition, string> = {
   weekend: 'on weekends',
   holiday: 'on public holidays',
   day: 'on a day of the week',
   date: 'on a date',
+  dates: 'in a period, e.g. vacation',
   time: 'between certain hours',
+}
+
+/** What a condition starts with when it is added to the form. */
+const INITIAL: Required<When> = {
+  weekend: true,
+  holiday: true,
+  day: 'mon',
+  date: '',
+  dates: { from: '', to: '' },
+  time: { from: '22:00', to: '08:00' },
 }
 
 interface Props {
@@ -20,26 +31,7 @@ interface Props {
 }
 
 export function RuleEditor({ owner, rules, onChange }: Props) {
-  const [choice, setChoice] = useState<Choice | ''>('')
-  const [day, setDay] = useState<Day>('mon')
-  const [date, setDate] = useState('')
-  const [from, setFrom] = useState('22:00')
-  const [to, setTo] = useState('08:00')
-
-  const when: When | null =
-    choice === '' ? null
-    : choice === 'day' ? { day }
-    : choice === 'date' ? { date }
-    : choice === 'time' ? { time: { from, to } }
-    : { [choice]: true }
-  const valid = when !== null && ruleError({ id: '', type: 'deny', when }) === null
-
-  function add() {
-    if (!when || !valid) return
-    onChange([...rules, { id: newId(), type: 'deny', when }])
-    setChoice('')
-  }
-
+  const [adding, setAdding] = useState(false)
   return (
     <div className="rules">
       {rules.map((r) => (
@@ -51,25 +43,87 @@ export function RuleEditor({ owner, rules, onChange }: Props) {
           >×</button>
         </span>
       ))}
-      <form className="rule-form" onSubmit={(e) => { e.preventDefault(); add() }}>
-        <select aria-label={`New rule for ${owner}`} value={choice} onChange={(e) => setChoice(e.target.value as Choice | '')}>
-          <option value="">+ Rule: not…</option>
-          {Object.entries(CHOICES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
-        {choice === 'day' && (
-          <select aria-label="Day" value={day} onChange={(e) => setDay(e.target.value as Day)}>
-            {Object.entries(DAY_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select>
-        )}
-        {choice === 'date' && <input aria-label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
-        {choice === 'time' && (
-          <>
-            <input aria-label="From" type="time" value={from} onChange={(e) => setFrom(e.target.value)} />
-            <input aria-label="To" type="time" value={to} onChange={(e) => setTo(e.target.value)} />
-          </>
-        )}
-        {when && <button className="primary" disabled={!valid}>Add</button>}
-      </form>
+      {adding ? (
+        <NewRule
+          owner={owner} onCancel={() => setAdding(false)}
+          onAdd={(when) => { onChange([...rules, { id: newId(), type: 'deny', when }]); setAdding(false) }}
+        />
+      ) : <button aria-label={`New rule for ${owner}`} onClick={() => setAdding(true)}>+ Rule</button>}
     </div>
   )
+}
+
+function NewRule({ owner, onAdd, onCancel }: { owner: string; onAdd: (when: When) => void; onCancel: () => void }) {
+  const [when, setWhen] = useState<When>({})
+  const picked = Object.keys(when) as Condition[]
+  const valid = ruleError({ id: 'draft', type: 'deny', when }) === null
+  const set = (change: When) => setWhen({ ...when, ...change })
+  const remove = (condition: Condition) =>
+    setWhen(Object.fromEntries(Object.entries(when).filter(([key]) => key !== condition)))
+
+  return (
+    <form className="rule-form" aria-label={`New rule for ${owner}`} onSubmit={(e) => { e.preventDefault(); if (valid) onAdd(when) }}>
+      Not
+      {picked.map((condition) => (
+        <span key={condition} className="condition">
+          <ConditionInput condition={condition} when={when} onChange={set} />
+          <button type="button" className="icon" aria-label={`Remove condition ${CHOICES[condition]}`} onClick={() => remove(condition)}>×</button>
+        </span>
+      ))}
+      <select
+        autoFocus aria-label="Add a condition" value=""
+        onChange={(e) => { const key = e.target.value as Condition; set({ [key]: INITIAL[key] }) }}
+      >
+        <option value="" disabled>{picked.length ? 'and only…' : 'when?'}</option>
+        {(Object.keys(CHOICES) as Condition[]).filter((key) => !picked.includes(key)).map((key) => <option key={key} value={key}>{CHOICES[key]}</option>)}
+      </select>
+      <button className="primary" disabled={!valid}>Add</button>
+      <button type="button" onClick={onCancel}>Cancel</button>
+    </form>
+  )
+}
+
+function ConditionInput({ condition, when, onChange }: { condition: Condition; when: When; onChange: (change: When) => void }) {
+  switch (condition) {
+    case 'weekend':
+    case 'holiday':
+      return <>{CHOICES[condition]}</>
+    case 'day':
+      return (
+        <>
+          on
+          <select aria-label="Day" value={when.day} onChange={(e) => onChange({ day: e.target.value as Day })}>
+            {Object.entries(DAY_LABELS).map(([key, label]) => <option key={key} value={key}>{label}s</option>)}
+          </select>
+        </>
+      )
+    case 'date':
+      return <>on <input aria-label="Date" type="date" value={when.date} onChange={(e) => onChange({ date: e.target.value })} /></>
+    case 'dates': {
+      const { from, to } = when.dates!
+      return (
+        <>
+          from
+          <input
+            aria-label="First day" type="date" value={from}
+            // Brings the last day along, so the period never ends before it starts.
+            onChange={(e) => onChange({ dates: { from: e.target.value, to: to < e.target.value ? e.target.value : to } })}
+          />
+          to
+          <input aria-label="Last day" type="date" value={to} min={from} onChange={(e) => onChange({ dates: { from, to: e.target.value } })} />
+        </>
+      )
+    }
+    case 'time': {
+      const time = when.time!
+      return (
+        <>
+          between
+          <input aria-label="From" type="time" value={time.from} onChange={(e) => onChange({ time: { ...time, from: e.target.value } })} />
+          and
+          <input aria-label="To" type="time" value={time.to} onChange={(e) => onChange({ time: { ...time, to: e.target.value } })} />
+        </>
+      )
+    }
+  }
 }

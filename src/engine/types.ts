@@ -8,6 +8,7 @@ export interface When {
   holiday?: true
   day?: Day
   date?: string // YYYY-MM-DD
+  dates?: { from: string; to: string } // YYYY-MM-DD, both ends included
   time?: { from: string; to: string } // HH:MM, may cross midnight
 }
 

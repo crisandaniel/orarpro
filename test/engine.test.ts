@@ -49,6 +49,11 @@ describe('availability', () => {
     for (const line of Object.values(summary(ws, 'root'))) expect(line.split(' ')[4]).toBe('-')
   })
 
+  it('blocks a period, both ends included', () => {
+    const ws = fresh()
+    ws.resources.find((r) => r.id === 'ion')!.rules = [deny({ dates: { from: '2027-01-05', to: '2027-01-07' } })]
+    expect(summary(ws, 'ou-kitchen').Ion).toBe('ME - - - ME - -')
+  })
   it('several conditions in one rule only apply together', () => {
     const ws = fresh()
     ws.resources.find((r) => r.id === 'ion')!.rules = [deny({ day: 'fri', time: { from: '18:00', to: '20:00' } })]
@@ -167,6 +172,7 @@ describe('validation', () => {
     expect(ruleError({ id: 'a', type: 'deny', when: {} })).toMatch('any condition')
     expect(ruleError({ id: 'a', type: 'deny', when: { weeknd: true } })).toMatch('weeknd')
     expect(ruleError({ id: 'a', type: 'deny', when: { day: 'monday' } })).toMatch('day')
+    expect(ruleError(deny({ dates: { from: '2027-01-07', to: '2027-01-05' } }))).toMatch('dates')
   })
 
   it('rejects cycles, missing references, bad periods and broken JSON', () => {
