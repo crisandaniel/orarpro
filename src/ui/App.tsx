@@ -3,7 +3,7 @@ import { pathTo } from '../engine/tree'
 import type { Workspace } from '../engine/types'
 import { parseWorkspace, periodError } from '../engine/validate'
 import { AvailabilityTable } from './AvailabilityTable'
-import { overview, resolve, type Location } from './navigation'
+import { overview, resolve, resolveScope, scopes, type Location } from './navigation'
 import { NodeCard } from './NodeCard'
 import { ResourcesPage } from './ResourcesPage'
 import { SlotsPage } from './SlotsPage'
@@ -14,6 +14,7 @@ import { TypePage } from './TypePage'
 export function App() {
   const [ws, setWs] = useState(load)
   const [location, setLocation] = useState<Location>(overview('demo-restaurant'))
+  const [scopeId, setScopeId] = useState('demo-restaurant')
   const [period, setPeriod] = useState({ start: ws.calendar.start, end: ws.calendar.end })
   const [importErrors, setImportErrors] = useState<string[]>([])
   const [saved, setSaved] = useState(true)
@@ -21,10 +22,10 @@ export function App() {
 
   useEffect(() => setSaved(save(ws)), [ws])
 
-  const root = ws.nodes.find((n) => n.parentId === null)!
   const here = resolve(ws, location)
   const node = ws.nodes.find((n) => n.id === here.nodeId)!
   const { section } = here
+  const scope = resolveScope(ws, scopeId, node.id)
   const openType = (typeId: string) => setLocation({ nodeId: node.id, section: { page: 'type', typeId } })
   const badPeriod = periodError(period.start, period.end)
 
@@ -57,13 +58,23 @@ export function App() {
           </span>
           OrarPro
         </div>
+        <div className="scope">
+          <select
+            aria-label="Show only" value={scope.id}
+            onChange={(e) => { setScopeId(e.target.value); setLocation(overview(e.target.value)) }}
+          >
+            {scopes(ws).map(({ node, depth }) => (
+              <option key={node.id} value={node.id}>{depth === 0 ? 'Everything' : '\u00a0\u00a0\u00a0'.repeat(depth - 1) + node.name}</option>
+            ))}
+          </select>
+        </div>
         <nav aria-label="Organizations">
-          <ul className="tree"><Tree ws={ws} node={root} current={here} onOpen={setLocation} /></ul>
+          <ul className="tree"><Tree key={scope.id} ws={ws} node={scope} current={here} onOpen={setLocation} /></ul>
         </nav>
         <div className="file-actions">
-          <button onClick={() => download(ws)}>Export JSON</button>
-          <button onClick={() => fileInput.current?.click()}>Import JSON</button>
-          <button onClick={() => window.confirm('Delete everything and go back to the example?') && replace(exampleWorkspace())}>Reset to example</button>
+          <button onClick={() => download(ws)} title="Save everything as a JSON file">Export</button>
+          <button onClick={() => fileInput.current?.click()} title="Load a JSON file">Import</button>
+          <button onClick={() => window.confirm('Delete everything and go back to the example?') && replace(exampleWorkspace())} title="Go back to the example data">Reset</button>
           <input
             ref={fileInput} type="file" accept="application/json,.json" hidden
             onChange={(e) => {

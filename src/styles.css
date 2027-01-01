@@ -54,7 +54,11 @@ nav { flex: 1; overflow: auto; padding: 12px; }
 .tree-node.section small { font-size: 11px; }
 .tree-name { flex: 1; overflow-wrap: anywhere; }
 .count { font-size: 11px; background: var(--bad-soft); color: var(--bad); border-radius: 99px; padding: 1px 7px; }
-.file-actions { display: grid; gap: 6px; padding: 12px; border-top: 1px solid var(--line); }
+.file-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; border-top: 1px solid var(--line); }
+.file-actions button { flex: 1; padding: 4px 6px; font-size: 13px; }
+.file-actions small { width: 100%; }
+.scope { padding: 12px 12px 0; }
+.scope select { width: 100%; font-weight: 500; }
 
 .crumbs { color: var(--muted); font-size: 13px; }
 main { padding: 20px; display: grid; gap: 16px; align-content: start; }
