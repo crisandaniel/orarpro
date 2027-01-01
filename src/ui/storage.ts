@@ -6,19 +6,19 @@ const KEY = 'orarpro.workspace'
 
 export const exampleWorkspace = () => structuredClone(example) as unknown as Workspace
 
-/** Ce era salvat în browser, sau exemplul dacă nu e nimic valid. */
+/** What was saved in the browser, or the example if there is nothing valid. */
 export function load(): Workspace {
   try {
     const saved = localStorage.getItem(KEY)
     const result = saved ? parseWorkspace(saved) : null
     if (result && 'workspace' in result) return result.workspace
   } catch {
-    // Browserul blochează stocarea.
+    // The browser blocks storage.
   }
   return exampleWorkspace()
 }
 
-/** Întoarce false dacă browserul nu permite salvarea. */
+/** Returns false if the browser does not allow saving. */
 export function save(ws: Workspace): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(ws))
@@ -37,6 +37,6 @@ export function download(ws: Workspace) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-// crypto.randomUUID există doar pe https/localhost; pe homelab, prin http, lipsește.
+// crypto.randomUUID only exists on https/localhost; over plain http (homelab) it is missing.
 export const newId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('')

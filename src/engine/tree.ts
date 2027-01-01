@@ -1,8 +1,8 @@
-// Operații pe arbore. Toate întorc un workspace nou, fără să-l modifice pe cel primit.
+// Tree operations. They never modify the workspace they receive.
 
 import type { TreeNode, Workspace } from './types'
 
-/** Drumul de la rădăcină până la nod, inclusiv. */
+/** The path from the root to the node, inclusive. */
 export function pathTo(ws: Workspace, nodeId: string): TreeNode[] {
   const byId = new Map(ws.nodes.map((n) => [n.id, n]))
   const path: TreeNode[] = []
@@ -14,15 +14,15 @@ export function pathTo(ws: Workspace, nodeId: string): TreeNode[] {
 
 export const childrenOf = (ws: Workspace, nodeId: string) => ws.nodes.filter((n) => n.parentId === nodeId)
 
-/** Id-ul nodului și ale tuturor nodurilor de sub el. */
+/** The ids of the node and of every node below it. */
 export function subtreeIds(ws: Workspace, nodeId: string): Set<string> {
   const ids = new Set([nodeId])
-  // Un Set parcurs cu for...of include și elementele adăugate pe parcurs.
+  // Iterating a Set with for...of also visits items added along the way.
   for (const id of ids) for (const child of childrenOf(ws, id)) ids.add(child.id)
   return ids
 }
 
-/** Șterge nodul cu tot ce e sub el. Rădăcina nu se poate șterge. */
+/** Removes the node and everything below it. The root cannot be removed. */
 export function removeNode(ws: Workspace, nodeId: string): Workspace {
   if (ws.nodes.find((n) => n.id === nodeId)?.parentId == null) return ws
   const gone = subtreeIds(ws, nodeId)
@@ -34,7 +34,7 @@ export function removeNode(ws: Workspace, nodeId: string): Workspace {
   }
 }
 
-/** Mută nodul sub alt părinte. Ignoră mutările care ar crea un ciclu. */
+/** Moves the node under another parent. Ignores moves that would create a cycle. */
 export function moveNode(ws: Workspace, nodeId: string, parentId: string): Workspace {
   const node = ws.nodes.find((n) => n.id === nodeId)
   if (!node || node.parentId === null || subtreeIds(ws, nodeId).has(parentId)) return ws

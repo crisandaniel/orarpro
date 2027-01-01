@@ -1,10 +1,11 @@
 # CLAUDE.md
 
-OrarPro v2: generator de orare, în module mici. Citește README.md pentru model și pentru cum se extinde.
+OrarPro v2: a schedule generator built from small modules. See README.md for the model and how to extend it.
 
-- `npm run dev`, `npm test`, `npm run build` (include verificarea de tipuri)
-- `src/engine/`: logica pură, testată, fără React și fără acces la browser
-- `src/ui/`: interfața React; datele stau în localStorage
-- Scopul e simplitatea: nu adăuga login, plăți, bază de date sau solver până nu sunt cerute
-- Un tip nou de regulă sau condiție se adaugă lângă cele existente, fără să le modifice
-- Codul vechi e pe branch-ul `old`
+- `npm run dev`, `npm test`, `npm run build` (includes type checking)
+- `src/engine/`: pure, tested logic, with no React and no browser access
+- `src/ui/`: the React UI; data lives in localStorage
+- Everything is in English: UI, code, comments and docs
+- Keep it simple: no login, payments, database or solver until asked for
+- Add new rule types and conditions next to the existing ones, without changing them
+- The old code is on the `old` branch

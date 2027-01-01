@@ -1,4 +1,4 @@
-// Modulul 1: cine e disponibil și când. Fără solver, doar reguli.
+// Module 1: who is available and when. No solver, only rules.
 
 import { dateRange } from './calendar'
 import { blocks, describeRule } from './rules'
@@ -13,7 +13,7 @@ export interface Denial {
 
 export interface SlotAvailability {
   slot: Slot
-  /** Gol = disponibil. Altfel, toate regulile care blochează, de sus în jos. */
+  /** Empty = available. Otherwise, every blocking rule, from the top down. */
   denials: Denial[]
 }
 
@@ -22,7 +22,7 @@ export interface ResourceAvailability {
   days: { date: string; slots: SlotAvailability[] }[]
 }
 
-/** Disponibilitatea tuturor resurselor de sub un nod. Un singur deny e de ajuns ca să blocheze. */
+/** Availability of every resource under a node. A single deny is enough to block. */
 export function availability(ws: Workspace, nodeId: string): ResourceAvailability[] {
   const scope = subtreeIds(ws, nodeId)
   const dates = dateRange(ws.calendar.start, ws.calendar.end)

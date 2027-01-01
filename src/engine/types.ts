@@ -1,14 +1,14 @@
-// Modelul de date. Tot ce vede userul se salvează și se exportă în forma asta.
+// The data model. Everything the user sees is saved and exported in this shape.
 
 export type Day = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
 
-/** Când se aplică o regulă. Dacă sunt mai multe condiții, trebuie îndeplinite toate. */
+/** When a rule applies. If there are several conditions, all of them must match. */
 export interface When {
   weekend?: true
   holiday?: true
   day?: Day
   date?: string // YYYY-MM-DD
-  time?: { from: string; to: string } // HH:MM, poate trece de miezul nopții
+  time?: { from: string; to: string } // HH:MM, may cross midnight
 }
 
 export interface DenyRule {
@@ -17,10 +17,10 @@ export interface DenyRule {
   when: When
 }
 
-/** Tipurile noi de reguli se adaugă aici și în rules.ts. */
+/** Add new rule types here and in rules.ts. */
 export type Rule = DenyRule
 
-/** Un nod din arbore: rădăcina, un OU sau o organizație. Regulile se moștenesc în jos. */
+/** A node in the tree: the root, an OU or an organization. Rules are inherited downwards. */
 export interface TreeNode {
   id: string
   parentId: string | null
@@ -29,7 +29,7 @@ export interface TreeNode {
   rules: Rule[]
 }
 
-/** Un interval orar. E valabil pentru toate resursele de sub nodul lui. */
+/** A time slot. It applies to every resource under its node. */
 export interface Slot {
   id: string
   nodeId: string

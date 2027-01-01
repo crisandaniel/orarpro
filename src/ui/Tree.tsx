@@ -18,7 +18,7 @@ export function Tree({ ws, node, selectedId, onSelect }: Props) {
         onClick={() => onSelect(node.id)}
       >
         <span className="tree-name">{node.name}</span>
-        {node.rules.length > 0 && <span className="count" title="Reguli definite aici">{node.rules.length}</span>}
+        {node.rules.length > 0 && <span className="count" title="Rules defined here">{node.rules.length}</span>}
       </button>
       {children.length > 0 && (
         <ul>

@@ -6,11 +6,11 @@ import { newId } from './storage'
 type Choice = keyof When
 
 const CHOICES: Record<Choice, string> = {
-  weekend: 'în weekend',
-  holiday: 'de sărbători legale',
-  day: 'într-o zi a săptămânii',
-  date: 'la o dată',
-  time: 'într-un interval orar',
+  weekend: 'on weekends',
+  holiday: 'on public holidays',
+  day: 'on a day of the week',
+  date: 'on a date',
+  time: 'between certain hours',
 }
 
 interface Props {
@@ -46,29 +46,29 @@ export function RuleEditor({ owner, rules, onChange }: Props) {
         <span key={r.id} className="chip deny">
           {describeRule(r)}
           <button
-            aria-label={`Șterge regula „${describeRule(r)}” de la ${owner}`}
+            aria-label={`Remove rule "${describeRule(r)}" from ${owner}`}
             onClick={() => onChange(rules.filter((x) => x.id !== r.id))}
           >×</button>
         </span>
       ))}
       <form className="rule-form" onSubmit={(e) => { e.preventDefault(); add() }}>
-        <select aria-label={`Regulă nouă pentru ${owner}`} value={choice} onChange={(e) => setChoice(e.target.value as Choice | '')}>
-          <option value="">+ Regulă: nu…</option>
+        <select aria-label={`New rule for ${owner}`} value={choice} onChange={(e) => setChoice(e.target.value as Choice | '')}>
+          <option value="">+ Rule: not…</option>
           {Object.entries(CHOICES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
         {choice === 'day' && (
-          <select aria-label="Ziua" value={day} onChange={(e) => setDay(e.target.value as Day)}>
+          <select aria-label="Day" value={day} onChange={(e) => setDay(e.target.value as Day)}>
             {Object.entries(DAY_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         )}
-        {choice === 'date' && <input aria-label="Data" type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
+        {choice === 'date' && <input aria-label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
         {choice === 'time' && (
           <>
-            <input aria-label="De la" type="time" value={from} onChange={(e) => setFrom(e.target.value)} />
-            <input aria-label="Până la" type="time" value={to} onChange={(e) => setTo(e.target.value)} />
+            <input aria-label="From" type="time" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <input aria-label="To" type="time" value={to} onChange={(e) => setTo(e.target.value)} />
           </>
         )}
-        {when && <button className="primary" disabled={!valid}>Adaugă</button>}
+        {when && <button className="primary" disabled={!valid}>Add</button>}
       </form>
     </div>
   )

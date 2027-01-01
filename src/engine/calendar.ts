@@ -1,4 +1,4 @@
-// Date calendaristice, calculate în UTC ca să nu depindă de fusul orar.
+// Calendar dates, computed in UTC so they don't depend on the time zone.
 
 import type { Day } from './types'
 
@@ -20,13 +20,18 @@ export const dayOf = (date: string): Day => DAYS[new Date(toUtc(date)).getUTCDay
 
 export const isWeekend = (date: string) => ['sat', 'sun'].includes(dayOf(date))
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** "2027-01-04" -> "4 Jan" */
+export const formatDate = (date: string) => `${Number(date.slice(8))} ${MONTHS[Number(date.slice(5, 7)) - 1]}`
+
 export function dateRange(start: string, end: string): string[] {
   const out: string[] = []
   for (let ms = toUtc(start); ms <= toUtc(end); ms += DAY_MS) out.push(toIso(ms))
   return out
 }
 
-/** Paștele ortodox: algoritmul Meeus pentru calendarul iulian, +13 zile (valabil 1900-2099). */
+/** Orthodox Easter: Meeus' Julian algorithm, +13 days (valid 1900-2099). */
 export function orthodoxEaster(year: number): string {
   const d = (19 * (year % 19) + 15) % 30
   const e = (2 * (year % 4) + 4 * (year % 7) - d + 34) % 7
@@ -35,27 +40,27 @@ export function orthodoxEaster(year: number): string {
   return addDays(julian, 13)
 }
 
-/** Sărbătorile legale din România, dată -> nume. */
+/** Public holidays in Romania, date -> name. */
 export function romanianHolidays(year: number): Map<string, string> {
   const easter = orthodoxEaster(year)
   return new Map([
-    [`${year}-01-01`, 'Anul Nou'],
-    [`${year}-01-02`, 'Anul Nou'],
-    [`${year}-01-06`, 'Boboteaza'],
-    [`${year}-01-07`, 'Sfântul Ioan'],
-    [`${year}-01-24`, 'Ziua Unirii'],
-    [`${year}-05-01`, 'Ziua Muncii'],
-    [`${year}-06-01`, 'Ziua Copilului'],
-    [`${year}-08-15`, 'Adormirea Maicii Domnului'],
-    [`${year}-11-30`, 'Sfântul Andrei'],
-    [`${year}-12-01`, 'Ziua Națională'],
-    [`${year}-12-25`, 'Crăciunul'],
-    [`${year}-12-26`, 'Crăciunul'],
-    [addDays(easter, -2), 'Vinerea Mare'],
-    [easter, 'Paștele'],
-    [addDays(easter, 1), 'Paștele'],
-    [addDays(easter, 49), 'Rusaliile'],
-    [addDays(easter, 50), 'Rusaliile'],
+    [`${year}-01-01`, "New Year's Day"],
+    [`${year}-01-02`, "New Year's Day"],
+    [`${year}-01-06`, 'Epiphany'],
+    [`${year}-01-07`, "St. John's Day"],
+    [`${year}-01-24`, 'Unification Day'],
+    [`${year}-05-01`, 'Labour Day'],
+    [`${year}-06-01`, "Children's Day"],
+    [`${year}-08-15`, 'Dormition of the Mother of God'],
+    [`${year}-11-30`, "St. Andrew's Day"],
+    [`${year}-12-01`, 'National Day'],
+    [`${year}-12-25`, 'Christmas'],
+    [`${year}-12-26`, 'Christmas'],
+    [addDays(easter, -2), 'Good Friday'],
+    [easter, 'Easter'],
+    [addDays(easter, 1), 'Easter'],
+    [addDays(easter, 49), 'Pentecost'],
+    [addDays(easter, 50), 'Pentecost'],
   ])
 }
 
@@ -68,7 +73,7 @@ export const isTime = (value: unknown): value is string =>
 
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
 
-/** Se suprapun două intervale orare? Merge și pentru cele care trec de miezul nopții. */
+/** Do two time ranges overlap? Also handles ranges that cross midnight. */
 export function timesOverlap(a: { from: string; to: string }, b: { from: string; to: string }): boolean {
   const span = ({ from, to }: { from: string; to: string }) => {
     const start = minutes(from)

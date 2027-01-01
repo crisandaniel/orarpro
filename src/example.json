@@ -3,33 +3,33 @@
   "calendar": { "country": "RO", "start": "2027-01-04", "end": "2027-01-10" },
   "nodes": [
     { "id": "root", "parentId": null, "kind": "root", "name": "Root",
-      "rules": [{ "id": "r-noapte", "type": "deny", "when": { "time": { "from": "00:00", "to": "06:00" } } }] },
-    { "id": "ou-restaurante", "parentId": "root", "kind": "ou", "name": "Restaurante", "rules": [] },
-    { "id": "restaurant-demo", "parentId": "ou-restaurante", "kind": "org", "name": "Restaurant Demo",
+      "rules": [{ "id": "r-night", "type": "deny", "when": { "time": { "from": "00:00", "to": "06:00" } } }] },
+    { "id": "ou-restaurants", "parentId": "root", "kind": "ou", "name": "Restaurants", "rules": [] },
+    { "id": "demo-restaurant", "parentId": "ou-restaurants", "kind": "org", "name": "Demo Restaurant",
       "rules": [{ "id": "r-weekend", "type": "deny", "when": { "weekend": true } }] },
-    { "id": "ou-bucatarie", "parentId": "restaurant-demo", "kind": "ou", "name": "Bucătărie", "rules": [] },
-    { "id": "ou-sala", "parentId": "restaurant-demo", "kind": "ou", "name": "Sală", "rules": [] },
-    { "id": "ou-scoli", "parentId": "root", "kind": "ou", "name": "Școli",
+    { "id": "ou-kitchen", "parentId": "demo-restaurant", "kind": "ou", "name": "Kitchen", "rules": [] },
+    { "id": "ou-dining", "parentId": "demo-restaurant", "kind": "ou", "name": "Dining room", "rules": [] },
+    { "id": "ou-schools", "parentId": "root", "kind": "ou", "name": "Schools",
       "rules": [
-        { "id": "r-scoli-weekend", "type": "deny", "when": { "weekend": true } },
-        { "id": "r-scoli-sarbatori", "type": "deny", "when": { "holiday": true } }
+        { "id": "r-schools-weekend", "type": "deny", "when": { "weekend": true } },
+        { "id": "r-schools-holidays", "type": "deny", "when": { "holiday": true } }
       ] },
-    { "id": "scoala-demo", "parentId": "ou-scoli", "kind": "org", "name": "Școala Demo", "rules": [] }
+    { "id": "demo-school", "parentId": "ou-schools", "kind": "org", "name": "Demo School", "rules": [] }
   ],
   "slots": [
-    { "id": "s-dimineata", "nodeId": "restaurant-demo", "name": "Dimineața", "start": "08:00", "end": "16:00", "rules": [] },
-    { "id": "s-seara", "nodeId": "restaurant-demo", "name": "Seara", "start": "16:00", "end": "24:00",
-      "rules": [{ "id": "r-seara", "type": "deny", "when": { "holiday": true } }] },
-    { "id": "s-ora1", "nodeId": "scoala-demo", "name": "Ora 1", "start": "08:00", "end": "08:50", "rules": [] },
-    { "id": "s-ora2", "nodeId": "scoala-demo", "name": "Ora 2", "start": "09:00", "end": "09:50", "rules": [] },
-    { "id": "s-ora3", "nodeId": "scoala-demo", "name": "Ora 3", "start": "10:00", "end": "10:50", "rules": [] }
+    { "id": "s-morning", "nodeId": "demo-restaurant", "name": "Morning", "start": "08:00", "end": "16:00", "rules": [] },
+    { "id": "s-evening", "nodeId": "demo-restaurant", "name": "Evening", "start": "16:00", "end": "24:00",
+      "rules": [{ "id": "r-evening", "type": "deny", "when": { "holiday": true } }] },
+    { "id": "s-period1", "nodeId": "demo-school", "name": "Period 1", "start": "08:00", "end": "08:50", "rules": [] },
+    { "id": "s-period2", "nodeId": "demo-school", "name": "Period 2", "start": "09:00", "end": "09:50", "rules": [] },
+    { "id": "s-period3", "nodeId": "demo-school", "name": "Period 3", "start": "10:00", "end": "10:50", "rules": [] }
   ],
   "resources": [
-    { "id": "ana", "nodeId": "ou-sala", "name": "Ana", "tags": { "rol": "ospatar" },
+    { "id": "ana", "nodeId": "ou-dining", "name": "Ana", "tags": { "role": "waiter" },
       "rules": [{ "id": "r-ana", "type": "deny", "when": { "day": "mon" } }] },
-    { "id": "ion", "nodeId": "ou-bucatarie", "name": "Ion", "tags": { "rol": "bucatar" }, "rules": [] },
-    { "id": "popescu", "nodeId": "scoala-demo", "name": "Prof. Popescu", "tags": { "tip": "profesor", "materie": "chimie" },
+    { "id": "ion", "nodeId": "ou-kitchen", "name": "Ion", "tags": { "role": "cook" }, "rules": [] },
+    { "id": "popescu", "nodeId": "demo-school", "name": "Mr. Popescu", "tags": { "type": "teacher", "subject": "chemistry" },
       "rules": [{ "id": "r-popescu", "type": "deny", "when": { "time": { "from": "08:00", "to": "09:00" } } }] },
-    { "id": "lab", "nodeId": "scoala-demo", "name": "Lab chimie", "tags": { "tip": "sala" }, "rules": [] }
+    { "id": "lab", "nodeId": "demo-school", "name": "Chemistry lab", "tags": { "type": "room" }, "rules": [] }
   ]
 }

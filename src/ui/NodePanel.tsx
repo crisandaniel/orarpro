@@ -5,10 +5,10 @@ import type { Resource, Slot, TreeNode, Workspace } from '../engine/types'
 import { RuleEditor } from './RuleEditor'
 import { newId } from './storage'
 
-/** { rol: 'ospatar', nivel: 'senior' } -> „rol: ospatar, nivel: senior” */
+/** { role: 'waiter', level: 'senior' } -> "role: waiter, level: senior" */
 const formatTags = (tags: Resource['tags']) => Object.entries(tags).map(([k, v]) => `${k}: ${v}`).join(', ')
 
-/** Invers. Bucățile fără „cheie: valoare” se ignoră. */
+/** The reverse. Parts that are not "key: value" are ignored. */
 function parseTags(text: string): Resource['tags'] {
   const pairs = text.split(',').map((part) => {
     const at = part.indexOf(':')
@@ -22,13 +22,13 @@ interface FieldProps {
   label: string
   className?: string
   placeholder?: string
-  /** Curăță textul; dacă rezultatul e gol și câmpul e obligatoriu, revine la valoarea veche. */
+  /** Cleans the text; if the result is empty and the field is required, the old value comes back. */
   clean?: (text: string) => string
   required?: boolean
   onSave: (value: string) => void
 }
 
-/** Câmp text care salvează la Enter sau când ieși din el. */
+/** Text field that saves on Enter or when it loses focus. */
 function Field({ value, label, className, placeholder, clean = (t) => t.trim(), required, onSave }: FieldProps) {
   return (
     <input
@@ -70,14 +70,14 @@ export function NodePanel({ ws, node, onChange, onSelect }: Props) {
 
   function addNode(kind: 'ou' | 'org') {
     const id = newId()
-    const name = kind === 'ou' ? 'OU nou' : 'Organizație nouă'
+    const name = kind === 'ou' ? 'New OU' : 'New organization'
     onChange({ ...ws, nodes: [...ws.nodes, { id, parentId: node.id, kind, name, rules: [] }] })
     onSelect(id)
   }
 
   function remove() {
     const lost = ws.resources.filter((r) => below.has(r.nodeId)).length
-    if (!window.confirm(`Ștergi „${node.name}”, cu ${below.size - 1} noduri și ${lost} resurse sub el?`)) return
+    if (!window.confirm(`Delete "${node.name}", including ${below.size - 1} nodes and ${lost} resources below it?`)) return
     onChange(removeNode(ws, node.id))
     onSelect(node.parentId!)
   }
@@ -101,26 +101,26 @@ export function NodePanel({ ws, node, onChange, onSelect }: Props) {
     <>
       <section className="card">
         <div className="node-head">
-          <Field className="title" label="Numele nodului" required value={node.name} onSave={(name) => patchNode({ name })} />
+          <Field className="title" label="Node name" required value={node.name} onSave={(name) => patchNode({ name })} />
           <div className="actions">
             <button onClick={() => addNode('ou')}>+ OU</button>
-            <button onClick={() => addNode('org')}>+ Organizație</button>
-            {node.parentId && <button className="danger" onClick={remove}>Șterge</button>}
+            <button onClick={() => addNode('org')}>+ Organization</button>
+            {node.parentId && <button className="danger" onClick={remove}>Delete</button>}
           </div>
         </div>
         {node.parentId && (
           <label className="parent">
-            Sub
+            Under
             <select value={node.parentId} onChange={(e) => onChange(moveNode(ws, node.id, e.target.value))}>
               {ws.nodes.filter((n) => !below.has(n.id)).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
             </select>
           </label>
         )}
-        <h2>Reguli</h2>
+        <h2>Rules</h2>
         {inheritedRules.length > 0 && (
           <div className="rules">
             {inheritedRules.map(({ rule, from }) => (
-              <span key={`${from.id}-${rule.id}`} className="chip">{describeRule(rule)} <small>din {from.name}</small></span>
+              <span key={`${from.id}-${rule.id}`} className="chip">{describeRule(rule)} <small>from {from.name}</small></span>
             ))}
           </div>
         )}
@@ -129,17 +129,17 @@ export function NodePanel({ ws, node, onChange, onSelect }: Props) {
 
       <div className="columns">
         <section className="card">
-          <h2>Intervale orare</h2>
+          <h2>Time slots</h2>
           {inheritedSlots.map(({ slot, from }) => (
-            <p key={slot.id} className="inherited-item">{slot.name} · {slot.start}–{slot.end} <small>din {from.name}</small></p>
+            <p key={slot.id} className="inherited-item">{slot.name} · {slot.start}–{slot.end} <small>from {from.name}</small></p>
           ))}
           {slots.map((slot) => (
             <div key={slot.id} className="item">
               <div className="item-head">
-                <Field label="Numele intervalului" required value={slot.name} onSave={(name) => patchSlot(slot.id, { name })} />
+                <Field label="Slot name" required value={slot.name} onSave={(name) => patchSlot(slot.id, { name })} />
                 <span className="hours">{slot.start}–{slot.end}</span>
                 <button
-                  className="icon" aria-label={`Șterge intervalul ${slot.name}`}
+                  className="icon" aria-label={`Delete slot ${slot.name}`}
                   onClick={() => onChange({ ...ws, slots: ws.slots.filter((s) => s.id !== slot.id) })}
                 >×</button>
               </div>
@@ -147,26 +147,26 @@ export function NodePanel({ ws, node, onChange, onSelect }: Props) {
             </div>
           ))}
           <form className="add" onSubmit={(e) => { e.preventDefault(); addSlot() }}>
-            <input aria-label="Nume interval nou" placeholder="ex. Dimineața" value={newSlot.name} onChange={(e) => setNewSlot({ ...newSlot, name: e.target.value })} />
-            <input aria-label="Început" type="time" value={newSlot.start} onChange={(e) => setNewSlot({ ...newSlot, start: e.target.value })} />
-            <input aria-label="Sfârșit" type="time" value={newSlot.end} onChange={(e) => setNewSlot({ ...newSlot, end: e.target.value })} />
-            <button className="primary" disabled={!slotValid}>Adaugă</button>
+            <input aria-label="New slot name" placeholder="e.g. Morning" value={newSlot.name} onChange={(e) => setNewSlot({ ...newSlot, name: e.target.value })} />
+            <input aria-label="Start" type="time" value={newSlot.start} onChange={(e) => setNewSlot({ ...newSlot, start: e.target.value })} />
+            <input aria-label="End" type="time" value={newSlot.end} onChange={(e) => setNewSlot({ ...newSlot, end: e.target.value })} />
+            <button className="primary" disabled={!slotValid}>Add</button>
           </form>
         </section>
 
         <section className="card">
-          <h2>Resurse</h2>
+          <h2>Resources</h2>
           {resources.map((resource) => (
             <div key={resource.id} className="item">
               <div className="item-head">
-                <Field label="Numele resursei" required value={resource.name} onSave={(name) => patchResource(resource.id, { name })} />
+                <Field label="Resource name" required value={resource.name} onSave={(name) => patchResource(resource.id, { name })} />
                 <Field
-                  className="tags" label={`Taguri pentru ${resource.name}`} placeholder="rol: ospatar"
+                  className="tags" label={`Tags for ${resource.name}`} placeholder="role: waiter"
                   value={formatTags(resource.tags)} clean={(text) => formatTags(parseTags(text))}
                   onSave={(text) => patchResource(resource.id, { tags: parseTags(text) })}
                 />
                 <button
-                  className="icon" aria-label={`Șterge resursa ${resource.name}`}
+                  className="icon" aria-label={`Delete resource ${resource.name}`}
                   onClick={() => onChange({ ...ws, resources: ws.resources.filter((r) => r.id !== resource.id) })}
                 >×</button>
               </div>
@@ -174,9 +174,9 @@ export function NodePanel({ ws, node, onChange, onSelect }: Props) {
             </div>
           ))}
           <form className="add" onSubmit={(e) => { e.preventDefault(); addResource() }}>
-            <input aria-label="Nume resursă nouă" placeholder="ex. Ana" value={newResource.name} onChange={(e) => setNewResource({ ...newResource, name: e.target.value })} />
-            <input aria-label="Taguri resursă nouă" placeholder="rol: ospatar" value={newResource.tags} onChange={(e) => setNewResource({ ...newResource, tags: e.target.value })} />
-            <button className="primary" disabled={!newResource.name.trim()}>Adaugă</button>
+            <input aria-label="New resource name" placeholder="e.g. Ana" value={newResource.name} onChange={(e) => setNewResource({ ...newResource, name: e.target.value })} />
+            <input aria-label="New resource tags" placeholder="role: waiter" value={newResource.tags} onChange={(e) => setNewResource({ ...newResource, tags: e.target.value })} />
+            <button className="primary" disabled={!newResource.name.trim()}>Add</button>
           </form>
         </section>
       </div>

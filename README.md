@@ -1,11 +1,13 @@
 # OrarPro v2
 
-Generator de orare, construit pe module mici. Acum există doar primul: **disponibilitatea**
-(cine poate și când). Fără login, fără bază de date, fără solver.
+A schedule generator built from small modules. Only the first one exists so far: **availability**
+(who can work, and when). No login, no database, no solver.
 
-Versiunea veche e pe branch-ul `old`.
+The old version is on the `old` branch.
 
-## Pornire
+## Getting started
+
+Requires Node 22.12 or newer (`nvm use` picks it up from `.nvmrc`).
 
 ```bash
 npm install
@@ -13,29 +15,29 @@ npm run dev       # http://localhost:5173
 npm test
 ```
 
-Cu Docker: `docker compose up --build`, apoi http://localhost:8080
+With Docker: `docker compose up --build`, then http://localhost:8080
 
-## Modelul
+## The model
 
-- **Nod** (`root`, `ou`, `org`): arborele. Regulile se moștenesc de sus în jos.
-- **Slot**: un interval orar, valabil pentru tot ce e sub nodul lui.
-- **Resursă**: om, sală, orice. Are taguri libere.
-- **Regulă**: se poate pune pe nod, slot sau resursă. Un singur `deny` e de ajuns ca să blocheze.
+- **Node** (`root`, `ou`, `org`): the tree. Rules are inherited from the top down.
+- **Slot**: a time range that applies to everything under its node.
+- **Resource**: a person, a room, anything. It has free-form tags.
+- **Rule**: can be attached to a node, a slot or a resource. A single `deny` is enough to block.
 
-Exemplu complet: [`src/example.json`](src/example.json). Aceeași formă o are și exportul.
+Full example: [`src/example.json`](src/example.json). Exports use the same format.
 
-## Cum adaugi ceva
+## Adding things
 
-- **Condiție nouă** (ex. „în vacanță”): tipul în `When` (`src/engine/types.ts`), o intrare în
-  `CONDITIONS` (`src/engine/rules.ts`) și una în `CHOICES` (`src/ui/RuleEditor.tsx`).
-- **Tip nou de regulă**: tipul în `Rule` și o intrare în `RULES`.
+- **New condition** (e.g. "during school breaks"): its type in `When` (`src/engine/types.ts`), an entry
+  in `CONDITIONS` (`src/engine/rules.ts`) and one in `CHOICES` (`src/ui/RuleEditor.tsx`).
+- **New rule type**: its type in `Rule` and an entry in `RULES`.
 
-`src/engine/` nu depinde de interfață.
+`src/engine/` does not depend on the UI.
 
-## Ce urmează
+## Roadmap
 
-1. ~~Disponibilitate~~
-2. Necesar: câți oameni cere fiecare interval
-3. Alocare: solverul (proiectul `orarpro-solver`)
-4. Limite: ore pe săptămână, repaus
-5. Preferințe
+1. ~~Availability~~
+2. Demand: how many people each slot needs
+3. Assignment: the solver (the `orarpro-solver` project)
+4. Limits: hours per week, rest time
+5. Preferences
