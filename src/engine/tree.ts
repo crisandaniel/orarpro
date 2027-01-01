@@ -1,6 +1,6 @@
 // Tree operations. They never modify the workspace they receive.
 
-import type { TreeNode, Workspace } from './types'
+import type { ResourceType, TreeNode, Workspace } from './types'
 
 /** The path from the root to the node, inclusive. */
 export function pathTo(ws: Workspace, nodeId: string): TreeNode[] {
@@ -53,3 +53,20 @@ export function moveNode(ws: Workspace, nodeId: string, parentId: string): Works
 /** The resource types that can be used on a node: its own and the inherited ones. */
 export const typesFor = (ws: Workspace, nodeId: string) =>
   pathTo(ws, nodeId).flatMap((node) => ws.resourceTypes.filter((t) => t.nodeId === node.id))
+
+/** The organization and its OUs, in tree order. Organizations nested inside it are left out. */
+export function orgNodes(ws: Workspace, orgId: string): TreeNode[] {
+  return [...subtreeIds(ws, orgId)]
+    .filter((id) => pathTo(ws, id).findLast((n) => n.kind === 'org')?.id === orgId)
+    .map((id) => ws.nodes.find((n) => n.id === id)!)
+}
+
+/** Every type used in an organization: inherited, its own, and those defined in its OUs. */
+export function typesInOrg(ws: Workspace, orgId: string): ResourceType[] {
+  const inOus = new Set(orgNodes(ws, orgId).map((n) => n.id).filter((id) => id !== orgId))
+  return [...typesFor(ws, orgId), ...ws.resourceTypes.filter((t) => inOus.has(t.nodeId))]
+}
+
+/** Where in the organization a resource of this type may be placed. */
+export const placesFor = (ws: Workspace, orgId: string, typeId: string) =>
+  orgNodes(ws, orgId).filter((n) => typesFor(ws, n.id).some((t) => t.id === typeId))

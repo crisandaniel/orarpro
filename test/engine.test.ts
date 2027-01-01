@@ -3,7 +3,7 @@ import { availability } from '../src/engine/availability'
 import { orthodoxEaster, romanianHolidays, timesOverlap } from '../src/engine/calendar'
 import { addTag, removeTag, removeValue, renameTag, replaceValue } from '../src/engine/resourceTypes'
 import { ruleError } from '../src/engine/rules'
-import { canHoldResources, moveNode, removeNode } from '../src/engine/tree'
+import { canHoldResources, moveNode, orgNodes, placesFor, removeNode, typesInOrg } from '../src/engine/tree'
 import type { Rule, Workspace } from '../src/engine/types'
 import { parseWorkspace, validate } from '../src/engine/validate'
 import example from '../src/example.json'
@@ -85,6 +85,14 @@ describe('tree', () => {
     const ws = fresh()
     ws.resources.push({ id: 'dan', nodeId: 'ou-kitchen', typeId: 't-employee', name: 'Dan', tags: { role: ['cook'], level: ['junior'] }, rules: [] })
     expect(availability(ws, 'root').map((r) => r.resource.name)).toEqual(['Ion', 'Dan', 'Ana', 'Mr. Popescu', 'Chemistry lab'])
+  })
+  it('scopes types and places to one organization', () => {
+    const ws = fresh()
+    ws.nodes.push({ id: 'inner', parentId: 'ou-kitchen', kind: 'org', name: 'Inner', rules: [] })
+    ws.resourceTypes.push({ id: 't-oven', nodeId: 'ou-kitchen', name: 'Oven', tags: [] })
+    expect(orgNodes(ws, 'demo-restaurant').map((n) => n.id)).toEqual(['demo-restaurant', 'ou-kitchen', 'ou-dining'])
+    expect(typesInOrg(ws, 'demo-restaurant').map((t) => t.name)).toEqual(['Employee', 'Oven'])
+    expect(placesFor(ws, 'demo-restaurant', 't-oven').map((n) => n.id)).toEqual(['ou-kitchen'])
   })
   it('does not remove the root or create cycles', () => {
     const ws = fresh()

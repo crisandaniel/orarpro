@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
+import { pathTo } from '../engine/tree'
 import type { Workspace } from '../engine/types'
 import { parseWorkspace, periodError } from '../engine/validate'
 import { AvailabilityTable } from './AvailabilityTable'
-import { NodePanel } from './NodePanel'
+import { overview, resolve, type Location } from './navigation'
+import { NodeCard } from './NodeCard'
+import { ResourcesPage } from './ResourcesPage'
+import { SlotsPage } from './SlotsPage'
 import { download, exampleWorkspace, load, save } from './storage'
 import { Tree } from './Tree'
+import { TypePage } from './TypePage'
 
 export function App() {
   const [ws, setWs] = useState(load)
-  const [selectedId, setSelectedId] = useState('demo-restaurant')
+  const [location, setLocation] = useState<Location>(overview('demo-restaurant'))
   const [period, setPeriod] = useState({ start: ws.calendar.start, end: ws.calendar.end })
   const [importErrors, setImportErrors] = useState<string[]>([])
   const [saved, setSaved] = useState(true)
@@ -17,7 +22,10 @@ export function App() {
   useEffect(() => setSaved(save(ws)), [ws])
 
   const root = ws.nodes.find((n) => n.parentId === null)!
-  const node = ws.nodes.find((n) => n.id === selectedId) ?? root
+  const here = resolve(ws, location)
+  const node = ws.nodes.find((n) => n.id === here.nodeId)!
+  const { section } = here
+  const openType = (typeId: string) => setLocation({ nodeId: node.id, section: { page: 'type', typeId } })
   const badPeriod = periodError(period.start, period.end)
 
   function replace(next: Workspace) {
@@ -50,7 +58,7 @@ export function App() {
           OrarPro
         </div>
         <nav aria-label="Organizations">
-          <ul className="tree"><Tree ws={ws} node={root} selectedId={node.id} onSelect={setSelectedId} /></ul>
+          <ul className="tree"><Tree ws={ws} node={root} current={here} onOpen={setLocation} /></ul>
         </nav>
         <div className="file-actions">
           <button onClick={() => download(ws)}>Export JSON</button>
@@ -76,8 +84,19 @@ export function App() {
             <button onClick={() => setImportErrors([])}>Close</button>
           </div>
         )}
-        <NodePanel key={node.id} ws={ws} node={node} onChange={setWs} onSelect={setSelectedId} />
-        <section className="card">
+        {section.page !== 'overview' && (
+          <p className="crumbs">{pathTo(ws, node.id).slice(1).map((n) => n.name).join(' / ')}{section.page === 'type' && ' / Resources'}</p>
+        )}
+        {section.page === 'resources' && <ResourcesPage key={node.id} ws={ws} org={node} onChange={setWs} onOpenType={openType} />}
+        {section.page === 'slots' && <SlotsPage key={node.id} ws={ws} org={node} onChange={setWs} />}
+        {section.page === 'type' && (
+          <TypePage
+            key={`${node.id}-${section.typeId}`} ws={ws} org={node} type={ws.resourceTypes.find((t) => t.id === section.typeId)!}
+            onChange={setWs}
+          />
+        )}
+        {section.page === 'overview' && <NodeCard key={node.id} ws={ws} node={node} onChange={setWs} onSelect={(id) => setLocation(overview(id))} />}
+        {section.page === 'overview' && <section className="card">
           <div className="node-head">
             <h2>Availability: {node.name}</h2>
             <div className="period">
@@ -88,7 +107,7 @@ export function App() {
           </div>
           {badPeriod && <p className="field-error" role="alert">{badPeriod}</p>}
           <AvailabilityTable ws={ws} node={node} />
-        </section>
+        </section>}
       </main>
     </div>
   )

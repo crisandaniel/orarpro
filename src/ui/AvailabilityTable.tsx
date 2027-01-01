@@ -14,7 +14,7 @@ export function AvailabilityTable({ ws, node }: { ws: Workspace; node: TreeNode 
   const rows = availability(ws, node.id)
   const dates = dateRange(ws.calendar.start, ws.calendar.end)
 
-  if (rows.length === 0) return <p className="empty">There are no resources in “{node.name}” yet.</p>
+  if (rows.length === 0) return <p className="empty">There are no resources in “{node.name}” yet. Add them under Resources, in the tree.</p>
 
   // Path below the current node: "" on the node itself, "Kitchen" from the restaurant.
   const depth = pathTo(ws, node.id).length

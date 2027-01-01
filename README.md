@@ -35,7 +35,8 @@ Full example: [`src/example.json`](src/example.json). Exports use the same forma
   in `CONDITIONS` (`src/engine/rules.ts`) and one in `CHOICES` (`src/ui/RuleEditor.tsx`).
 - **New rule type**: its type in `Rule` and an entry in `RULES`.
 
-`src/engine/` does not depend on the UI.
+`src/engine/` does not depend on the UI. New features get their own page: a section in `Section`
+(`src/ui/navigation.ts`), an entry in `Tree.tsx` and a page component shown by `App.tsx`.
 
 ## Roadmap
 

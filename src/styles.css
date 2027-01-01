@@ -23,6 +23,7 @@ body { margin: 0; background: var(--page); }
 ul { list-style: none; margin: 0; padding: 0; }
 p { margin: 0; }
 small { color: var(--muted); font-size: 12px; font-weight: 400; }
+h1 { font-size: 20px; font-weight: 600; margin: 0; }
 h2 { font-size: 14px; font-weight: 600; margin: 0; }
 
 button, input, select { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 6px 10px; min-width: 0; }
@@ -40,19 +41,25 @@ aside { background: #fff; border-right: 1px solid var(--line); display: flex; fl
 .logo { display: flex; align-items: center; gap: 8px; padding: 18px 20px; font-size: 16px; font-weight: 500; border-bottom: 1px solid var(--line); }
 .logo span { width: 28px; height: 28px; border-radius: 8px; background: var(--primary); display: grid; place-items: center; }
 nav { flex: 1; overflow: auto; padding: 12px; }
-.tree ul { margin-left: 12px; padding-left: 6px; border-left: 1px solid var(--line); }
+.tree ul { margin-left: 9px; padding-left: 4px; border-left: 1px solid var(--line); }
 .tree-node { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; text-align: left; color: var(--muted); font-weight: 500; }
 .tree-node.org { color: var(--text); }
 .tree-node[aria-current], .tree-node[aria-current]:hover { background: var(--primary-soft); color: var(--primary-dark); }
+/* Sections of an organization, as opposed to the nodes of the tree. */
+.tree-row { display: flex; align-items: center; }
+.tree-row > .toggle { border: 0; background: none; padding: 4px; width: 20px; color: var(--muted); font-size: 10px; flex: none; }
+.tree-row > .tree-node { padding-left: 6px; }
+.tree-row.leaf { padding-left: 20px; }
+.tree-node.section { font-weight: 400; }
+.tree-node.section small { font-size: 11px; }
 .tree-name { flex: 1; overflow-wrap: anywhere; }
 .count { font-size: 11px; background: var(--bad-soft); color: var(--bad); border-radius: 99px; padding: 1px 7px; }
 .file-actions { display: grid; gap: 6px; padding: 12px; border-top: 1px solid var(--line); }
 
+.crumbs { color: var(--muted); font-size: 13px; }
 main { padding: 20px; display: grid; gap: 16px; align-content: start; }
 .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
 .card.error { border-color: var(--bad-line); background: var(--bad-soft); justify-items: start; }
-.stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
-.columns { display: grid; align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .node-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .title { font-size: 20px; font-weight: 600; flex: 1 1 200px; }
 .title, .item-head input { border-color: transparent; padding-left: 6px; margin-left: -6px; background: transparent; }
@@ -70,13 +77,11 @@ main { padding: 20px; display: grid; gap: 16px; align-content: start; }
 .item-head { display: flex; align-items: center; gap: 8px; }
 .item-head input { flex: 1; font-weight: 500; }
 .hours { white-space: nowrap; color: var(--muted); }
-.inherited-item { color: var(--muted); }
 .add input:not([type='time']) { flex: 1 1 110px; }
 
-.ou-links { display: grid; gap: 6px; }
-.ou-links button { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; }
+.type-links { display: grid; gap: 6px; }
+.type-links button { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; }
 
-button.small { padding: 3px 8px; font-size: 13px; }
 .tag-def { display: grid; gap: 6px; padding: 8px 10px; background: var(--page); border-radius: 8px; }
 .tag-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; color: var(--muted); }
 .tag-head > input { flex: 1 1 80px; font-weight: 500; color: var(--text); padding: 3px 6px; }
@@ -115,7 +120,7 @@ tr.group > th:first-child { position: static; background: var(--primary-soft); c
 .field-error { color: var(--bad); }
 
 @media (max-width: 900px) {
-  .layout, .columns { grid-template-columns: minmax(0, 1fr); }
+  .layout { grid-template-columns: minmax(0, 1fr); }
   aside { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   main { padding: 12px; }
 }

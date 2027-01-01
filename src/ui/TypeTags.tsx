@@ -2,44 +2,8 @@ import { useState } from 'react'
 import {
   addTag, addValue, removeTag, removeValue, renameTag, replaceValue, resourcesOf, resourcesWith, setTagOptions,
 } from '../engine/resourceTypes'
-import { typesFor } from '../engine/tree'
-import type { ResourceType, TagDef, TreeNode, Workspace } from '../engine/types'
+import type { ResourceType, TagDef, Workspace } from '../engine/types'
 import { Field } from './Field'
-import { newId } from './storage'
-
-interface CardProps {
-  ws: Workspace
-  node: TreeNode
-  onChange: (ws: Workspace) => void
-}
-
-export function TypesCard({ ws, node, onChange }: CardProps) {
-  const [name, setName] = useState('')
-  const inherited = typesFor(ws, node.id).filter((t) => t.nodeId !== node.id)
-  const types = ws.resourceTypes.filter((t) => t.nodeId === node.id)
-
-  function add() {
-    if (!name.trim()) return
-    onChange({ ...ws, resourceTypes: [...ws.resourceTypes, { id: newId(), nodeId: node.id, name: name.trim(), tags: [] }] })
-    setName('')
-  }
-
-  return (
-    <section className="card">
-      <h2>Resource types</h2>
-      {inherited.map((type) => (
-        <p key={type.id} className="inherited-item">
-          {type.name} <small>from {ws.nodes.find((n) => n.id === type.nodeId)?.name}</small>
-        </p>
-      ))}
-      {types.map((type) => <TypeItem key={type.id} ws={ws} type={type} onChange={onChange} />)}
-      <form className="add" onSubmit={(e) => { e.preventDefault(); add() }}>
-        <input aria-label="New type name" placeholder="e.g. Teacher" value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="primary" disabled={!name.trim()}>Add type</button>
-      </form>
-    </section>
-  )
-}
 
 interface TypeProps {
   ws: Workspace
@@ -47,29 +11,21 @@ interface TypeProps {
   onChange: (ws: Workspace) => void
 }
 
-function TypeItem({ ws, type, onChange }: TypeProps) {
+/** The tags every resource of a type must have, and the values they accept. */
+export function TypeTags({ ws, type, onChange }: TypeProps) {
   const [adding, setAdding] = useState(false)
-  const used = resourcesOf(ws, type.id).length
-
   return (
-    <div className="item">
-      <div className="item-head">
-        <Field
-          label="Type name" value={type.name}
-          onSave={(name) => onChange({ ...ws, resourceTypes: ws.resourceTypes.map((t) => (t.id === type.id ? { ...t, name } : t)) })}
-        />
-        <small>{used} {used === 1 ? 'resource' : 'resources'}</small>
-        <button
-          className="icon" aria-label={`Delete type ${type.name}`} disabled={used > 0}
-          title={used > 0 ? 'Delete its resources first' : undefined}
-          onClick={() => onChange({ ...ws, resourceTypes: ws.resourceTypes.filter((t) => t.id !== type.id) })}
-        >×</button>
-      </div>
+    <section className="card">
+      <h2>Tags</h2>
+      {type.tags.length === 0 && !adding && <p className="empty">No tags yet. Tags describe a {type.name}, for example its role or level.</p>}
       {type.tags.map((tag) => <TagItem key={tag.key} ws={ws} type={type} tag={tag} onChange={onChange} />)}
-      {adding
-        ? <NewTag type={type} needsDefault={used > 0} onCancel={() => setAdding(false)} onAdd={(tag) => { onChange(addTag(ws, type.id, tag)); setAdding(false) }} />
-        : <div><button className="small" onClick={() => setAdding(true)}>+ Tag</button></div>}
-    </div>
+      {adding ? (
+        <NewTag
+          type={type} needsDefault={resourcesOf(ws, type.id).length > 0} onCancel={() => setAdding(false)}
+          onAdd={(tag) => { onChange(addTag(ws, type.id, tag)); setAdding(false) }}
+        />
+      ) : <div><button onClick={() => setAdding(true)}>+ Tag</button></div>}
+    </section>
   )
 }
 
