@@ -1,6 +1,10 @@
-.next/
 node_modules/
-.env.local
+dist/
+.next/
+.superpowers/
+.vercel/
 .env
+.env.*
 *.log
+*.tsbuildinfo
 .DS_Store
