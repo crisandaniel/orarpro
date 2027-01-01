@@ -6,7 +6,8 @@ import { ruleError } from '../src/engine/rules'
 import { canHoldResources, moveNode, orgNodes, placesFor, removeNode, typesInOrg } from '../src/engine/tree'
 import type { Rule, Workspace } from '../src/engine/types'
 import { parseWorkspace, validate } from '../src/engine/validate'
-import example from '../src/example.json'
+import demo from '../src/example.json'
+import example from './fixture.json'
 
 const fresh = () => structuredClone(example) as unknown as Workspace
 const deny = (when: Rule['when']): Rule => ({ id: 'x', type: 'deny', when })
@@ -152,6 +153,14 @@ describe('resource types', () => {
 
 describe('validation', () => {
   it('accepts the example', () => expect(validate(example)).toEqual([]))
+
+  it('accepts the demo data, where everyone is available at least once', () => {
+    expect(validate(demo)).toEqual([])
+    const stuck = availability(demo as unknown as Workspace, 'root')
+      .filter(({ days }) => !days.some((d) => d.slots.some((s) => s.denials.length === 0)))
+      .map((r) => r.resource.name)
+    expect(stuck).toEqual([])
+  })
 
   it('rejects unknown or empty rules', () => {
     expect(ruleError({ id: 'a', type: 'allow', when: {} })).toMatch('unknown')
