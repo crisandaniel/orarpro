@@ -2,7 +2,7 @@
 
 import { addDays, isDate, isTime } from './calendar'
 import { tagsError } from './resourceTypes'
-import { ruleError, WEEK } from './rules'
+import { isLimit, ruleError, WEEK } from './rules'
 import { canHoldResources, typesFor } from './tree'
 import type { Demand, Workspace } from './types'
 
@@ -37,10 +37,10 @@ function tagDefsError(tags: unknown): string | null {
 export function validate(data: unknown): string[] {
   if (!isObject(data)) return ['Not an OrarPro file.']
   if (data.version !== 2) return [`This version of OrarPro reads files with "version": 2, this one has ${String(data.version)}.`]
-  const { calendar, nodes, slots, resourceTypes, resources, demands } = data as Raw
+  const { calendar, nodes, slots, resourceTypes, resources, demands, assignments } = data as Raw
   if (!isObject(calendar) || calendar.country !== 'RO') return ['The calendar is missing or its country is not "RO".']
-  if (![nodes, slots, resourceTypes, resources, demands].every((list) => Array.isArray(list) && list.every(isObject))) {
-    return ['"nodes", "slots", "resourceTypes", "resources" and "demands" must be lists of objects.']
+  if (![nodes, slots, resourceTypes, resources, demands, assignments].every((list) => Array.isArray(list) && list.every(isObject))) {
+    return ['"nodes", "slots", "resourceTypes", "resources", "demands" and "assignments" must be lists of objects.']
   }
 
   const errors: string[] = []
@@ -104,6 +104,20 @@ export function validate(data: unknown): string[] {
     if (error) errors.push(`Demand ${String(demand.id)}: ${error}`)
     ids.add(demand.id)
   }
+  for (const node of ws.nodes) {
+    for (const rule of node.rules) {
+      if (isLimit(rule) && rule.typeId !== undefined && !ws.resourceTypes.some((t) => t.id === rule.typeId)) errors.push(`"${node.name}": limit for an unknown type`)
+    }
+  }
+  for (const slot of ws.slots) if (slot.rules.some(isLimit)) errors.push(`"${slot.name}": limits cannot be set on slots`)
+  const seen = new Set<string>()
+  for (const { demandId, resourceId, slotId, date } of ws.assignments) {
+    const key = JSON.stringify([demandId, resourceId, slotId, date])
+    const ok = ws.demands.some((d) => d.id === demandId && !d.shared) && ws.resources.some((r) => r.id === resourceId) &&
+      ws.slots.some((s) => s.id === slotId) && isDate(date) && !seen.has(key)
+    if (!ok) errors.push(`Invalid or duplicate assignment of ${String(resourceId)} on ${String(date)}`)
+    seen.add(key)
+  }
   return errors
 }
 
@@ -111,7 +125,7 @@ const isCount = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v 
 
 /** The problem with a demand, or null. Also used by the form, before saving. */
 export function demandError(ws: Workspace, demand: Demand): string | null {
-  const { id, owner, slotIds, days, typeId, tags, min, ideal } = demand
+  const { id, owner, slotIds, days, typeId, tags, min, ideal, shared } = demand
   if (!isText(id)) return 'missing id'
   if (!isObject(owner) || !['node', 'resource'].includes(owner.kind)) return 'missing owner'
   const owners = owner.kind === 'node' ? ws.nodes.filter((n) => canHoldResources(ws, n.id)) : ws.resources
@@ -130,6 +144,7 @@ export function demandError(ws: Workspace, demand: Demand): string | null {
     }
   }
   if (!isCount(min) || !isCount(ideal) || ideal < 1) return 'the numbers must be whole, and the ideal at least 1'
+  if (typeof shared !== 'boolean') return '"shared" must be true or false'
   if (ideal < min) return 'the ideal cannot be lower than the minimum'
   return null
 }
@@ -141,8 +156,12 @@ export function parseWorkspace(json: string): { workspace: Workspace } | { error
   } catch {
     return { errors: ['The file is not valid JSON.'] }
   }
-  // Files saved before demand existed.
-  if (isObject(data) && data.version === 2 && data.demands === undefined) data.demands = []
+  // Files saved before these existed.
+  if (isObject(data) && data.version === 2) {
+    data.demands ??= []
+    data.assignments ??= []
+    if (Array.isArray(data.demands)) for (const demand of data.demands) if (isObject(demand)) demand.shared ??= false
+  }
   const errors = validate(data)
   return errors.length ? { errors } : { workspace: data as Workspace }
 }

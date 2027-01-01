@@ -16,13 +16,14 @@ interface Props {
   onChange: (ws: Workspace) => void
 }
 
-const ownerName = (ws: Workspace, { owner }: Demand) =>
+export const ownerName = (ws: Workspace, { owner }: Demand) =>
   (owner.kind === 'node' ? ws.nodes : ws.resources).find((o) => o.id === owner.id)!.name
 
-const kindText = (ws: Workspace, demand: Demand) =>
+export const kindText = (ws: Workspace, demand: Demand) =>
   [ws.resourceTypes.find((t) => t.id === demand.typeId)!.name, ...Object.values(demand.tags).map((v) => v.join(' or '))].join(' · ')
 
-const amount = ({ min, ideal }: Demand) => (min === ideal ? `${min}` : `${min}, ideally ${ideal}`)
+export const amount = ({ min, ideal, shared }: Demand) =>
+  (min === ideal ? `${min}` : `${min}, ideally ${ideal}`) + (shared ? ' of those working' : '')
 
 /** What an organization needs, and whether enough resources are available for it. */
 export function DemandPage({ ws, org, period, onChange }: Props) {
@@ -90,7 +91,7 @@ function DemandForm({ ws, org, demand, onSave, onCancel, onDelete }: FormProps) 
   const types = typesInOrg(ws, org.id)
   const inside = new Set(places.map((n) => n.id))
   const [draft, setDraft] = useState<Demand>(demand ?? {
-    id: newId(), owner: { kind: 'node', id: org.id }, slotIds: [], days: [], typeId: types[0].id, tags: {}, min: 1, ideal: 1,
+    id: newId(), owner: { kind: 'node', id: org.id }, slotIds: [], days: [], typeId: types[0].id, tags: {}, min: 1, ideal: 1, shared: false,
   })
   const set = (change: Partial<Demand>) => setDraft({ ...draft, ...change })
 
@@ -156,6 +157,10 @@ function DemandForm({ ws, org, demand, onSave, onCancel, onDelete }: FormProps) 
         <label>at least <NumberInput label="Minimum" value={draft.min} onChange={(min) => set({ min, ideal: Math.max(min, draft.ideal) })} /></label>
         <label>ideally <NumberInput label="Ideal" value={draft.ideal} onChange={(ideal) => set({ ideal })} /></label>
       </div>
+      <label>
+        <input type="checkbox" checked={draft.shared} onChange={(e) => set({ shared: e.target.checked })} />
+        Count people already working in the slot, instead of asking for more (e.g. “2 of them senior”)
+      </label>
       <div className="actions">
         <button className="primary" disabled={error !== null}>{demand ? 'Save' : 'Add'}</button>
         <button type="button" onClick={onCancel}>Cancel</button>

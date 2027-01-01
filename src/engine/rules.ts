@@ -2,7 +2,7 @@
 // the existing ones stay untouched.
 
 import { dayOf, formatDate, holidayName, isDate, isTime, isWeekend, timesOverlap } from './calendar'
-import type { Day, Rule, Slot, When } from './types'
+import type { Day, LimitRule, ResourceType, Rule, Slot, When } from './types'
 
 export interface Moment {
   date: string
@@ -80,21 +80,34 @@ const entries = (when: When) =>
     value: value as unknown,
   }))
 
-const RULES: Record<Rule['type'], { blocks: (rule: Rule, at: Moment) => boolean; describe: (rule: Rule) => string }> = {
-  deny: {
-    blocks: (rule, at) => entries(rule.when).every(({ def, value }) => def.matches(value, at)),
-    describe: (rule) => `Not ${entries(rule.when).map(({ def, value }) => def.describe(value)).join(', ')}`,
-  },
+const LIMITS: Record<LimitRule['type'], { describe: (value: number) => string }> = {
+  max_hours_day: { describe: (v) => `At most ${v} h per day` },
+  max_hours_week: { describe: (v) => `At most ${v} h per week` },
+  min_rest: { describe: (v) => `At least ${v} h rest between days` },
+  max_days_in_row: { describe: (v) => `At most ${v} ${v === 1 ? 'day' : 'days'} in a row` },
 }
 
-export const blocks = (rule: Rule, at: Moment) => RULES[rule.type].blocks(rule, at)
-export const describeRule = (rule: Rule) => RULES[rule.type].describe(rule)
+export const isLimit = (rule: Rule): rule is LimitRule => rule.type !== 'deny'
+
+export const blocks = (rule: Rule, at: Moment) =>
+  rule.type === 'deny' && entries(rule.when).every(({ def, value }) => def.matches(value, at))
+
+/** Pass the types to also name the one a limit is for. */
+export function describeRule(rule: Rule, types: ResourceType[] = []): string {
+  if (rule.type === 'deny') return `Not ${entries(rule.when).map(({ def, value }) => def.describe(value)).join(', ')}`
+  const type = types.find((t) => t.id === rule.typeId)
+  return LIMITS[rule.type].describe(rule.value) + (type ? ` (${type.name})` : '')
+}
 
 /** Returns the error message, or null if the rule is valid. */
 export function ruleError(rule: unknown): string | null {
-  const r = rule as Partial<Rule> | null
+  const r = rule as { id?: unknown; type?: unknown; when?: unknown; value?: unknown; typeId?: unknown } | null
   if (typeof r !== 'object' || r === null || typeof r.id !== 'string') return 'rule without an id'
-  if (!Object.hasOwn(RULES, String(r.type))) return `unknown rule type: ${String(r.type)}`
+  if (Object.hasOwn(LIMITS, String(r.type))) {
+    if (typeof r.value !== 'number' || !(r.value > 0 && r.value <= 168)) return 'the limit must be a number between 1 and 168'
+    return r.typeId === undefined || typeof r.typeId === 'string' ? null : 'invalid type for the limit'
+  }
+  if (r.type !== 'deny') return `unknown rule type: ${String(r.type)}`
   if (typeof r.when !== 'object' || r.when === null) return 'rule without "when"'
   const conditions = Object.entries(r.when)
   // A rule with no conditions would block everything, almost certainly by mistake.

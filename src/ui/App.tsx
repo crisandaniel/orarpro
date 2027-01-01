@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { cleanDemands } from '../engine/demand'
+import { cleanUp } from '../engine/cleanUp'
 import { pathTo } from '../engine/tree'
 import type { Workspace } from '../engine/types'
 import { parseWorkspace, periodError } from '../engine/validate'
@@ -8,6 +8,7 @@ import { DemandPage } from './DemandPage'
 import { overview, resolve, resolveScope, scopes, type Location } from './navigation'
 import { NodeCard } from './NodeCard'
 import { ResourcesPage } from './ResourcesPage'
+import { SchedulePage } from './SchedulePage'
 import { SlotsPage } from './SlotsPage'
 import { download, exampleWorkspace, load, save } from './storage'
 import { Tree } from './Tree'
@@ -15,7 +16,7 @@ import { TypePage } from './TypePage'
 
 export function App() {
   const [ws, setWs] = useState(load)
-  const change = (next: Workspace) => setWs(cleanDemands(next))
+  const change = (next: Workspace) => setWs(cleanUp(next))
   const [location, setLocation] = useState<Location>(overview('demo-restaurant'))
   const [scopeId, setScopeId] = useState('demo-restaurant')
   const [period, setPeriod] = useState({ start: ws.calendar.start, end: ws.calendar.end })
@@ -113,6 +114,7 @@ export function App() {
         {section.page === 'resources' && <ResourcesPage key={node.id} ws={ws} org={node} onChange={change} onOpenType={openType} />}
         {section.page === 'slots' && <SlotsPage key={node.id} ws={ws} org={node} onChange={change} />}
         {section.page === 'demand' && <DemandPage key={node.id} ws={ws} org={node} period={periodInput} onChange={change} />}
+        {section.page === 'schedule' && <SchedulePage key={node.id} ws={ws} org={node} period={periodInput} onChange={change} />}
         {section.page === 'type' && (
           <TypePage
             key={`${node.id}-${section.typeId}`} ws={ws} org={node} type={ws.resourceTypes.find((t) => t.id === section.typeId)!}

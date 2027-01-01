@@ -52,7 +52,7 @@ export function TypePage({ ws, org, type, onChange }: Props) {
               <strong>{resource.name}</strong>
               <span>{type.tags.map((tag) => resource.tags[tag.key].join(', ')).join(' · ')}</span>
               {places.length > 1 && <span>{places.find((n) => n.id === resource.nodeId)!.name}</span>}
-              <span className="rule-text">{resource.rules.map(describeRule).join('; ')}</span>
+              <span className="rule-text">{resource.rules.map((r) => describeRule(r)).join('; ')}</span>
             </button>
           ) : (
             <div key={resource.id} className="resource-editor">
@@ -74,7 +74,7 @@ export function TypePage({ ws, org, type, onChange }: Props) {
                 ))}
                 <PlaceInput owner={resource.name} places={places} value={resource.nodeId} onChange={(nodeId) => patch(resource.id, { nodeId })} />
               </div>
-              <RuleEditor owner={resource.name} rules={resource.rules} onChange={(rules) => patch(resource.id, { rules })} />
+              <RuleEditor owner={resource.name} rules={resource.rules} limits onChange={(rules) => patch(resource.id, { rules })} />
             </div>
           ))}
         </section>

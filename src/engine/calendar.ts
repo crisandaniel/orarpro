@@ -73,6 +73,17 @@ export const isTime = (value: unknown): value is string =>
 
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
 
+/** Start and end of a slot on a date, in minutes on a single time line. Crossing midnight moves the end to the next day. */
+export function slotSpan(date: string, slot: { start: string; end: string }): { start: number; end: number } {
+  const day = (toUtc(date) / DAY_MS) * 1440
+  const start = minutes(slot.start)
+  const end = minutes(slot.end)
+  return { start: day + start, end: day + (end <= start ? end + 1440 : end) }
+}
+
+/** The Monday of the week a date is in. */
+export const mondayOf = (date: string) => addDays(date, -((new Date(toUtc(date)).getUTCDay() + 6) % 7))
+
 /** Do two time ranges overlap? Also handles ranges that cross midnight. */
 export function timesOverlap(a: { from: string; to: string }, b: { from: string; to: string }): boolean {
   const span = ({ from, to }: { from: string; to: string }) => {

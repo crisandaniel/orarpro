@@ -6,11 +6,16 @@ import { dateRange, dayOf } from './calendar'
 import { orgNodes, pathTo, subtreeIds } from './tree'
 import type { Demand, Resource, Slot, TreeNode, Workspace } from './types'
 
+export type Status = 'short' | 'below-ideal' | 'ok'
+
+export const statusOf = ({ min, ideal }: Demand, count: number): Status =>
+  count < min ? 'short' : count < ideal ? 'below-ideal' : 'ok'
+
 export interface SlotCoverage {
   slot: Slot
   /** Resources of the right kind that are free. */
   available: Resource[]
-  status: 'short' | 'below-ideal' | 'ok'
+  status: Status
 }
 
 export interface DemandCoverage {
@@ -42,6 +47,14 @@ export function candidates(ws: Workspace, demand: Demand): Resource[] {
     Object.entries(tags).every(([key, accepted]) => r.tags[key].some((v) => accepted.includes(v))))
 }
 
+/** The slots in which something is needed on a date. None when the owner is closed or stopped. */
+export function activeSlots(ws: Workspace, demand: Demand, date: string): Slot[] {
+  if (demand.days.length > 0 && !demand.days.includes(dayOf(date))) return []
+  const path = pathTo(ws, placeOf(ws, demand))
+  const resource = ws.resources.find((r) => demand.owner.kind === 'resource' && r.id === demand.owner.id)
+  return slotsFor(ws, demand).filter((s) => demand.slotIds.includes(s.id) && denialsFor(path, s, date, resource).length === 0)
+}
+
 export const demandsIn = (ws: Workspace, orgId: string): Demand[] => {
   const nodes = new Set(orgNodes(ws, orgId).map((n) => n.id))
   return ws.demands.filter((d) => nodes.has(placeOf(ws, d)))
@@ -49,39 +62,20 @@ export const demandsIn = (ws: Workspace, orgId: string): Demand[] => {
 
 export function coverage(ws: Workspace, orgId: string): DemandCoverage[] {
   return demandsIn(ws, orgId).map((demand) => {
-    const path = pathTo(ws, placeOf(ws, demand))
-    const ownerResource = ws.resources.find((r) => demand.owner.kind === 'resource' && r.id === demand.owner.id)
-    const slots = slotsFor(ws, demand).filter((s) => demand.slotIds.includes(s.id))
     const people = candidates(ws, demand).map((resource) => ({ resource, path: pathTo(ws, resource.nodeId) }))
 
     return {
       demand,
       days: dateRange(ws.calendar.start, ws.calendar.end).map((date) => ({
         date,
-        slots: demand.days.length > 0 && !demand.days.includes(dayOf(date)) ? [] : slots
-          // Closed, or the machine is stopped: nothing is needed.
-          .filter((slot) => denialsFor(path, slot, date, ownerResource).length === 0)
+        slots: activeSlots(ws, demand, date)
           .map((slot) => {
             const available = people
               .filter((p) => p.path.some((n) => n.id === slot.nodeId) && denialsFor(p.path, slot, date, p.resource).length === 0)
               .map((p) => p.resource)
-            const status = available.length < demand.min ? 'short' as const : available.length < demand.ideal ? 'below-ideal' as const : 'ok' as const
-            return { slot, available, status }
+            return { slot, available, status: statusOf(demand, available.length) }
           }),
       })),
     }
   })
-}
-
-/** Drops what points to things that were deleted: whole demands, or just the slots that are gone. */
-export function cleanDemands(ws: Workspace): Workspace {
-  const nodes = new Set(ws.nodes.map((n) => n.id))
-  const resources = new Set(ws.resources.map((r) => r.id))
-  const slots = new Set(ws.slots.map((s) => s.id))
-  const types = new Set(ws.resourceTypes.map((t) => t.id))
-  const demands = ws.demands
-    .filter((d) => types.has(d.typeId) && (d.owner.kind === 'node' ? nodes : resources).has(d.owner.id))
-    .map((d) => (d.slotIds.every((id) => slots.has(id)) ? d : { ...d, slotIds: d.slotIds.filter((id) => slots.has(id)) }))
-    .filter((d) => d.slotIds.length > 0)
-  return { ...ws, demands }
 }

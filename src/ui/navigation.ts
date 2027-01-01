@@ -2,7 +2,7 @@ import { pathTo, subtreeIds, typesInOrg } from '../engine/tree'
 import type { TreeNode, Workspace } from '../engine/types'
 
 /** The page shown for a node. Everything except "overview" exists only on organizations. */
-export type Section = { page: 'overview' } | { page: 'resources' } | { page: 'type'; typeId: string } | { page: 'slots' } | { page: 'demand' }
+export type Section = { page: 'overview' } | { page: 'resources' } | { page: 'type'; typeId: string } | { page: 'slots' } | { page: 'demand' } | { page: 'schedule' }
 
 export interface Location {
   nodeId: string

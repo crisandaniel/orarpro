@@ -19,8 +19,17 @@ export interface DenyRule {
   when: When
 }
 
+/** A limit on what one resource may be assigned. Checked on the schedule; has no effect on availability. */
+export interface LimitRule {
+  id: string
+  type: 'max_hours_day' | 'max_hours_week' | 'min_rest' | 'max_days_in_row'
+  value: number
+  /** Only for resources of this type. Missing = for all of them. */
+  typeId?: string
+}
+
 /** Add new rule types here and in rules.ts. */
-export type Rule = DenyRule
+export type Rule = DenyRule | LimitRule
 
 /** A node in the tree: the root, an OU or an organization. Rules are inherited downwards. */
 export interface TreeNode {
@@ -85,6 +94,19 @@ export interface Demand {
   tags: Record<string, string[]>
   min: number
   ideal: number
+  /**
+   * false: these people are needed on top of every other demand.
+   * true: counted among those already working in the slot, e.g. "at least 2 of them are senior".
+   */
+  shared: boolean
+}
+
+/** A resource that fills a demand in one slot, on one day. */
+export interface Assignment {
+  demandId: string
+  resourceId: string
+  slotId: string
+  date: string
 }
 
 export interface Workspace {
@@ -95,4 +117,5 @@ export interface Workspace {
   resourceTypes: ResourceType[]
   resources: Resource[]
   demands: Demand[]
+  assignments: Assignment[]
 }

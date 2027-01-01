@@ -1,7 +1,8 @@
 # OrarPro v2
 
-A schedule generator built from small modules. Two exist so far: **availability**
-(who can work, and when) and **demand** (how many are needed, and whether enough are available). No login, no database, no solver.
+A schedule generator built from small modules. Three exist so far: **availability**
+(who can work, and when), **demand** (how many are needed, and whether enough are available) and the
+**schedule** (who works when, assigned by hand, with everything that is wrong with it). No login, no database, no solver.
 
 The old version is on the `old` branch.
 
@@ -28,6 +29,10 @@ With Docker: `docker compose up --build`, then http://localhost:8080
 - **Demand**: how many resources of a type are needed in some slots, with a minimum and an ideal. Asked for by
   a node (filled from below it) or by a resource (filled from its organization). Not inherited.
 - **Rule**: can be attached to a node, a slot or a resource. A single `deny` is enough to block.
+- **Limit**: a kind of rule about what one resource may be assigned (hours per day and week, rest, days in a row). All
+  inherited limits apply, so the strictest wins.
+- **Assignment**: a resource filling a demand in a slot on a date. Bad ones are allowed and reported
+  (`src/engine/schedule.ts`), never blocked.
 
 Full example: [`src/example.json`](src/example.json). Exports use the same format. "Generic" in
 it is a small, abstract organization with one case of every feature; extend it first, tests run on it.
@@ -45,6 +50,6 @@ it is a small, abstract organization with one case of every feature; extend it f
 
 1. ~~Availability~~
 2. ~~Demand~~
-3. Assignment: the solver (the `orarpro-solver` project)
-4. Limits: hours per week, rest time
+3. ~~Schedule by hand, with limits: hours per day and week, rest, days in a row~~
+4. The solver: fills the schedule without breaking any rule or limit
 5. Preferences

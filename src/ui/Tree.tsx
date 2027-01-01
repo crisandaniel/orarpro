@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { demandsIn } from '../engine/demand'
+import { problems } from '../engine/schedule'
 import { childrenOf, orgNodes, typesInOrg } from '../engine/tree'
 import type { TreeNode, Workspace } from '../engine/types'
 import { overview, sameLocation, type Location } from './navigation'
@@ -30,6 +31,7 @@ function OrgSections({ ws, node, current, onOpen }: Props) {
   const inside = new Set(orgNodes(ws, node.id).map((n) => n.id))
   const count = (items: { nodeId: string }[]) => <small>{items.filter((i) => inside.has(i.nodeId)).length}</small>
   const types = typesInOrg(ws, node.id)
+  const problemCount = problems(ws, node.id).length
   const shared = { kind: 'section', current, onOpen }
   return (
     <>
@@ -43,6 +45,10 @@ function OrgSections({ ws, node, current, onOpen }: Props) {
       </Item>
       <Item {...shared} name="Time slots" to={{ nodeId: node.id, section: { page: 'slots' } }} badge={count(ws.slots)} />
       <Item {...shared} name="Demand" to={{ nodeId: node.id, section: { page: 'demand' } }} badge={<small>{demandsIn(ws, node.id).length}</small>} />
+      <Item
+        {...shared} name="Schedule" to={{ nodeId: node.id, section: { page: 'schedule' } }}
+        badge={problemCount > 0 && <span className="count" title="Problems in the schedule">{problemCount}</span>}
+      />
     </>
   )
 }

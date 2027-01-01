@@ -145,6 +145,30 @@ tr.group > th:first-child { position: static; background: var(--primary-soft); c
 .slot.cover.below-ideal, .slot.cover.below-ideal:hover { background: #fffbeb; border-color: #fde68a; color: #92400e; }
 .slot.cover.short, .slot.cover.short:hover { background: var(--bad-soft); border-color: var(--bad-line); color: var(--bad); }
 
+.chip.limit { background: #fffbeb; border-color: #fde68a; color: #92400e; padding-right: 4px; }
+.rule-form input[type='number'] { width: 64px; }
+
+.cell { display: block; width: 100%; min-width: 96px; margin-bottom: 4px; padding: 4px 8px; border-radius: 6px; font-size: 12px; text-align: left; }
+.cell .top { display: flex; justify-content: space-between; gap: 8px; }
+.cell .who { display: block; color: var(--text); }
+.cell .who.bad { color: var(--bad); font-weight: 600; }
+.cell.ok, .cell.ok:hover { background: var(--ok-soft); border-color: var(--ok-line); color: var(--ok); }
+.cell.below-ideal, .cell.below-ideal:hover { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.cell.short, .cell.short:hover { background: var(--bad-soft); border-color: var(--bad-line); color: var(--bad); }
+.cell[aria-pressed='true'] { outline: 2px solid var(--primary); outline-offset: -1px; }
+.assign { position: sticky; bottom: 0; z-index: 2; max-height: 45vh; overflow: auto; display: grid; gap: 10px; margin: 0 -16px -16px; padding: 14px 16px; background: #fff; border-top: 2px solid var(--primary); border-radius: 0 0 12px 12px; box-shadow: 0 -6px 16px rgb(0 0 0 / .08); }
+.people { display: flex; flex-wrap: wrap; gap: 6px; }
+.people button { font-size: 13px; padding: 4px 10px; text-align: left; }
+.people button small { margin-left: 6px; }
+.people button.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-dark); }
+.people button.bad { border-color: var(--bad-line); }
+.people button.bad small { color: var(--bad); display: block; margin: 0; }
+.problems { display: grid; gap: 4px; }
+.problems button { border: 0; background: none; padding: 2px 0; text-align: left; font-size: 13px; }
+.problems strong { font-weight: 500; }
+.work { display: block; font-size: 12px; }
+.work.bad { color: var(--bad); font-weight: 600; }
+
 @media (max-width: 900px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   aside { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }

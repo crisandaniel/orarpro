@@ -1,5 +1,5 @@
 import { describeRule } from '../engine/rules'
-import { moveNode, pathTo, removeNode, subtreeIds } from '../engine/tree'
+import { moveNode, pathTo, removeNode, subtreeIds, typesFor } from '../engine/tree'
 import type { TreeNode, Workspace } from '../engine/types'
 import { Field } from './Field'
 import { RuleEditor } from './RuleEditor'
@@ -16,6 +16,9 @@ interface Props {
 export function NodeCard({ ws, node, onChange, onSelect }: Props) {
   const inherited = pathTo(ws, node.id).slice(0, -1).flatMap((from) => from.rules.map((rule) => ({ rule, from })))
   const below = subtreeIds(ws, node.id)
+
+  // Everything a limit here could apply to: the types of this node and of everything below it.
+  const types = [...typesFor(ws, node.id), ...ws.resourceTypes.filter((t) => t.nodeId !== node.id && below.has(t.nodeId))]
 
   const patch = (change: Partial<TreeNode>) =>
     onChange({ ...ws, nodes: ws.nodes.map((n) => (n.id === node.id ? { ...n, ...change } : n)) })
@@ -56,11 +59,11 @@ export function NodeCard({ ws, node, onChange, onSelect }: Props) {
       {inherited.length > 0 && (
         <div className="rules">
           {inherited.map(({ rule, from }) => (
-            <span key={`${from.id}-${rule.id}`} className="chip">{describeRule(rule)} <small>from {from.name}</small></span>
+            <span key={`${from.id}-${rule.id}`} className="chip">{describeRule(rule, ws.resourceTypes)} <small>from {from.name}</small></span>
           ))}
         </div>
       )}
-      <RuleEditor owner={node.name} rules={node.rules} onChange={(rules) => patch({ rules })} />
+      <RuleEditor owner={node.name} rules={node.rules} limits types={types} onChange={(rules) => patch({ rules })} />
     </section>
   )
 }

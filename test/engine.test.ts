@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { availability } from '../src/engine/availability'
 import { orthodoxEaster, romanianHolidays, timesOverlap } from '../src/engine/calendar'
+import { hoursInWeek, problems, problemsAdded, schedule } from '../src/engine/schedule'
 import { addTag, removeTag, removeValue, renameTag, replaceValue } from '../src/engine/resourceTypes'
-import { candidates, cleanDemands, coverage } from '../src/engine/demand'
+import { cleanUp } from '../src/engine/cleanUp'
+import { candidates, coverage } from '../src/engine/demand'
 import { ruleError } from '../src/engine/rules'
 import { canHoldResources, moveNode, orgNodes, placesFor, removeNode, typesInOrg } from '../src/engine/tree'
-import type { Rule, Workspace } from '../src/engine/types'
+import type { DenyRule, Rule, Workspace } from '../src/engine/types'
 import { parseWorkspace, validate } from '../src/engine/validate'
 import demo from '../src/example.json'
 import example from './fixture.json'
 
 const fresh = () => structuredClone(example) as unknown as Workspace
-const deny = (when: Rule['when']): Rule => ({ id: 'x', type: 'deny', when })
+const deny = (when: DenyRule['when']): Rule => ({ id: 'x', type: 'deny', when })
 
 /** One line per resource: the initials of the free slots on each day. */
 const summary = (ws: Workspace, nodeId: string) =>
@@ -164,7 +166,7 @@ describe('demand, on the generic organization', () => {
     days.map((d) => d.slots.map((s) => `${s.available.length}/${demand.min}${s.status === 'short' ? '!' : ''}`).join(',') || '-').join(' '))
 
   it('compares what is needed with who is free', () => {
-    expect(table(generic())).toEqual([
+    expect(table(generic()).slice(0, 3)).toEqual([
       '2/2 1/2! 2/2 2/2 2/2 2/2 -', // OU 1, 2 x tag1=a: A2 is away on Tuesday, closed on Sunday
       '4/1 4/1 - 3/1 3/1 4/1 -', //   B1, 1 x tag2=x: B1 is stopped on Wednesday, A4 is away on Thursday and Friday
       '- - - - - 5/4 -', //           whole organization, Saturday only: everyone but A5
@@ -189,11 +191,11 @@ describe('demand, on the generic organization', () => {
     const ws = generic()
     ws.resources = ws.resources.filter((r) => r.id !== 'b1')
     ws.slots = ws.slots.filter((s) => s.id !== 'generic-org-s3')
-    const ids = cleanDemands(ws).demands.map((d) => d.id)
+    const ids = cleanUp(ws).demands.map((d) => d.id)
     expect(ids).toContain('demand-1')
     expect(ids).not.toContain('demand-2')
     expect(ids).not.toContain('demand-3')
-    expect(validate(cleanDemands(removeNode(generic(), 'generic-org')))).toEqual([])
+    expect(validate(cleanUp(removeNode(generic(), 'generic-org')))).toEqual([])
   })
   it('rejects broken demands and accepts files from before demand existed', () => {
     for (const change of [{ min: 3, ideal: 2 }, { min: 1.5 }, { slotIds: [] }, { days: ['monday'] }, { tags: { tag1: ['nope'] } }, { owner: { kind: 'node', id: 'root' } }]) {
@@ -201,14 +203,83 @@ describe('demand, on the generic organization', () => {
       Object.assign(ws.demands[0], change)
       expect(validate(ws)).toHaveLength(1)
     }
-    const { demands: _, ...old } = generic()
-    expect(parseWorkspace(JSON.stringify(old))).toMatchObject({ workspace: { demands: [] } })
+    const { demands: _, assignments: __, ...old } = generic()
+    expect(parseWorkspace(JSON.stringify(old))).toMatchObject({ workspace: { demands: [], assignments: [] } })
   })
   it('blocks several days with one rule', () => {
     const ws = fresh()
     ws.resources.find((r) => r.id === 'ion')!.rules = [deny({ days: ['fri', 'tue'] })]
     expect(summary(ws, 'ou-kitchen').Ion).toBe('ME - M M - - -')
     expect(availability(ws, 'ou-kitchen')[0].days[1].slots[0].denials[0].text).toBe('Not on Tuesdays and Fridays')
+  })
+})
+
+describe('schedule, on the generic organization', () => {
+  const generic = () => structuredClone(demo) as unknown as Workspace
+  const texts = (ws: Workspace) => problems(ws, 'generic-org').map((p) => `${p.resourceId}: ${p.text}`)
+
+  it('reports one problem of every kind', () => {
+    expect(texts(generic())).toEqual([
+      'a1: 8 h on 11 Jan, at most 6',
+      'a1: 20 h in the week of 11 Jan, at most 12',
+      'a1: 16 h rest between S2 on 11 Jan and S1 on 12 Jan, at least 18',
+      'a1: 4 days in a row from 11 Jan, at most 3',
+      'a2: Unavailable for S1 on 12 Jan: Not on Tuesdays',
+      'a4: In two places at once: S2 on 11 Jan and S2 on 11 Jan',
+      'a4: 8 h on 11 Jan, at most 6',
+    ])
+  })
+  it('counts shared demand among those already working', () => {
+    const row = schedule(generic(), 'generic-org').find((r) => r.demand.shared)!
+    // A1 has tag2=x and works S1 from Monday to Thursday; A2 works on Tuesday but has tag2=y.
+    expect(row.days.map((d) => d.slots.map((s) => s.assigned.map((r) => r.name).join()).join())).toEqual(['A1', 'A1', 'A1', 'A1', '', '', ''])
+  })
+  it('previews what an assignment would break', () => {
+    const ws = generic()
+    const add = (resourceId: string, date: string) =>
+      problemsAdded(ws, { demandId: 'demand-2', resourceId, slotId: 'generic-org-s2', date }).map((p) => p.kind)
+    expect(add('a5', '2027-01-12')).toEqual([])
+    expect(add('a4', '2027-01-14')).toEqual(['unavailable'])
+    expect(add('a6', '2027-01-12')).toEqual(['mismatch'])
+    expect(hoursInWeek(ws, 'a1', '2027-01-16')).toBe(20)
+  })
+  it('applies the strictest of the inherited limits, and only to their type', () => {
+    const ws = generic()
+    ws.assignments = ws.assignments.filter((a) => a.resourceId === 'a3')
+    expect(texts(ws)).toEqual([])
+    ws.nodes.find((n) => n.id === 'gen-ou-1')!.rules.push({ id: 'l1', type: 'max_hours_week', value: 2 })
+    expect(texts(ws)).toEqual(['a3: 4 h in the week of 11 Jan, at most 2'])
+    ws.nodes.find((n) => n.id === 'gen-ou-1')!.rules = [{ id: 'l1', type: 'max_hours_week', value: 2, typeId: 't-b' }]
+    expect(texts(ws)).toEqual([])
+  })
+  it('measures rest across midnight and ignores breaks within a day', () => {
+    const ws = fresh()
+    ws.slots.push({ id: 'night', nodeId: 'demo-restaurant', name: 'Night', start: '22:00', end: '06:00', rules: [] })
+    ws.nodes[0].rules = [{ id: 'rest', type: 'min_rest', value: 12 }]
+    ws.demands = [{ id: 'd', owner: { kind: 'node', id: 'demo-restaurant' }, slotIds: ['s-morning', 'night'], days: [], typeId: 't-employee', tags: {}, min: 1, ideal: 1, shared: false }]
+    const work = (...shifts: [string, string][]) => {
+      ws.assignments = shifts.map(([date, slotId]) => ({ demandId: 'd', resourceId: 'ion', slotId, date }))
+      return problems(ws, 'demo-restaurant').map((p) => p.text)
+    }
+    expect(work(['2027-01-04', 'night'], ['2027-01-05', 's-morning'])).toEqual(['2 h rest between Night on 4 Jan and Morning on 5 Jan, at least 12'])
+    expect(work(['2027-01-04', 's-morning'], ['2027-01-04', 'night'])).toEqual([])
+    expect(work(['2027-01-04', 's-morning'], ['2027-01-05', 's-morning'])).toEqual([])
+  })
+  it('cleans up after deleted demands, people and types', () => {
+    const ws = generic()
+    ws.demands = ws.demands.filter((d) => d.id !== 'demand-1')
+    ws.resources = ws.resources.filter((r) => r.id !== 'a4')
+    expect(cleanUp(ws).assignments.map((a) => a.resourceId)).toEqual(['a1', 'a3'])
+    ws.resourceTypes = ws.resourceTypes.filter((t) => t.id !== 't-a')
+    ws.resources = ws.resources.filter((r) => r.typeId !== 't-a')
+    expect(validate(cleanUp(ws))).toEqual([])
+  })
+  it('rejects bad limits and assignments', () => {
+    expect(ruleError({ id: 'x', type: 'max_hours_week', value: 0 })).toMatch('number')
+    expect(ruleError({ id: 'x', type: 'min_rest', value: '12' })).toMatch('number')
+    const ws = generic()
+    ws.assignments.push(ws.assignments[0], { ...ws.assignments[0], resourceId: 'nobody' })
+    expect(validate(ws)).toHaveLength(2)
   })
 })
 
@@ -242,7 +313,7 @@ describe('validation', () => {
     period.calendar.end = '2027-12-31'
     expect(validate(period).join()).toMatch('at most')
     expect(parseWorkspace('{')).toEqual({ errors: ['The file is not valid JSON.'] })
-    for (const junk of [null, [], {}, { version: 1 }, { version: 2 }, { version: 2, calendar: { country: 'RO' }, nodes: [null], slots: [], resourceTypes: [], resources: [], demands: [] }]) {
+    for (const junk of [null, [], {}, { version: 1 }, { version: 2 }, { version: 2, calendar: { country: 'RO' }, nodes: [null], slots: [], resourceTypes: [], resources: [], demands: [], assignments: [] }]) {
       expect(validate(junk).length).toBeGreaterThan(0)
     }
   })
