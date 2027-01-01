@@ -76,7 +76,7 @@ export function App() {
             <button onClick={() => setImportErrors([])}>Close</button>
           </div>
         )}
-        <NodePanel ws={ws} node={node} onChange={setWs} onSelect={setSelectedId} />
+        <NodePanel key={node.id} ws={ws} node={node} onChange={setWs} onSelect={setSelectedId} />
         <section className="card">
           <div className="node-head">
             <h2>Availability: {node.name}</h2>

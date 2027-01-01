@@ -16,9 +16,12 @@ export function AvailabilityTable({ ws, node }: { ws: Workspace; node: TreeNode 
 
   if (rows.length === 0) return <p className="empty">There are no resources in “{node.name}” yet.</p>
 
-  // "Kitchen" when seen from the restaurant, "Demo Restaurant / Kitchen" from higher up.
+  // Path below the current node: "" on the node itself, "Kitchen" from the restaurant.
   const depth = pathTo(ws, node.id).length
-  const groupName = (nodeId: string) => pathTo(ws, nodeId).slice(depth).map((n) => n.name).join(' / ')
+  const where = (nodeId: string) => pathTo(ws, nodeId).slice(depth).map((n) => n.name)
+  const groups = ws.resourceTypes
+    .map((type) => ({ type, rows: rows.filter((r) => r.resource.typeId === type.id) }))
+    .filter((g) => g.rows.length > 0)
 
   const row = rows.find((r) => r.resource.id === picked?.resourceId)
   const cell = row?.days.find((d) => d.date === picked?.date)?.slots.find((s) => s.slot.id === picked?.slotId)
@@ -41,30 +44,37 @@ export function AvailabilityTable({ ws, node }: { ws: Workspace; node: TreeNode 
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ resource, days }, i) => (
-              <Fragment key={resource.id}>
-                {resource.nodeId !== node.id && resource.nodeId !== rows[i - 1]?.resource.nodeId && (
-                  <tr className="group"><th scope="rowgroup" colSpan={dates.length + 1}><span>{groupName(resource.nodeId)}</span></th></tr>
-                )}
-                <tr>
-                  <th scope="row">{resource.name}<br /><small>{Object.values(resource.tags).join(' · ')}</small></th>
-                  {days.map(({ date, slots }) => (
-                    <td key={date}>
-                      {slots.length === 0 && <small title="No time slots defined">–</small>}
-                      {slots.map(({ slot, denials }) => {
-                        const free = denials.length === 0
-                        const isPicked = cell?.slot.id === slot.id && picked?.date === date && picked.resourceId === resource.id
-                        return (
-                          <button
-                            key={slot.id} className={`slot ${free ? 'free' : 'blocked'}`} aria-pressed={isPicked}
-                            aria-label={`${resource.name}, ${formatDate(date)}, ${slot.name}: ${free ? 'available' : 'unavailable'}`}
-                            onClick={() => setPicked(isPicked ? null : { resourceId: resource.id, date, slotId: slot.id })}
-                          >{slot.name}</button>
-                        )
-                      })}
-                    </td>
-                  ))}
+            {groups.map(({ type, rows }) => (
+              <Fragment key={type.id}>
+                <tr className="group">
+                  <th scope="rowgroup" colSpan={dates.length + 1}><span>{[...where(type.nodeId), type.name].join(' / ')}</span></th>
                 </tr>
+                {rows.map(({ resource, days }) => (
+                  <tr key={resource.id}>
+                    <th scope="row">
+                      {resource.name}
+                      <small>{Object.values(resource.tags).flat().join(' · ')}</small>
+                      {/* The group title already shows the path down to the type. */}
+                      <small>{where(resource.nodeId).slice(where(type.nodeId).length).join(' / ')}</small>
+                    </th>
+                    {days.map(({ date, slots }) => (
+                      <td key={date}>
+                        {slots.length === 0 && <small title="No time slots defined">–</small>}
+                        {slots.map(({ slot, denials }) => {
+                          const free = denials.length === 0
+                          const isPicked = cell?.slot.id === slot.id && picked?.date === date && picked.resourceId === resource.id
+                          return (
+                            <button
+                              key={slot.id} className={`slot ${free ? 'free' : 'blocked'}`} aria-pressed={isPicked}
+                              aria-label={`${resource.name}, ${formatDate(date)}, ${slot.name}: ${free ? 'available' : 'unavailable'}`}
+                              onClick={() => setPicked(isPicked ? null : { resourceId: resource.id, date, slotId: slot.id })}
+                            >{slot.name}</button>
+                          )
+                        })}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
               </Fragment>
             ))}
           </tbody>

@@ -1,37 +1,31 @@
 {
-  "version": 1,
-  "calendar": { "country": "RO", "start": "2027-01-04", "end": "2027-01-10" },
+  "version": 2,
+  "calendar": {"country": "RO", "start": "2027-01-04", "end": "2027-01-10"},
   "nodes": [
-    { "id": "root", "parentId": null, "kind": "root", "name": "Root",
-      "rules": [{ "id": "r-night", "type": "deny", "when": { "time": { "from": "00:00", "to": "06:00" } } }] },
-    { "id": "ou-restaurants", "parentId": "root", "kind": "ou", "name": "Restaurants", "rules": [] },
-    { "id": "demo-restaurant", "parentId": "ou-restaurants", "kind": "org", "name": "Demo Restaurant",
-      "rules": [{ "id": "r-weekend", "type": "deny", "when": { "weekend": true } }] },
-    { "id": "ou-kitchen", "parentId": "demo-restaurant", "kind": "ou", "name": "Kitchen", "rules": [] },
-    { "id": "ou-dining", "parentId": "demo-restaurant", "kind": "ou", "name": "Dining room", "rules": [] },
-    { "id": "ou-schools", "parentId": "root", "kind": "ou", "name": "Schools",
-      "rules": [
-        { "id": "r-schools-weekend", "type": "deny", "when": { "weekend": true } },
-        { "id": "r-schools-holidays", "type": "deny", "when": { "holiday": true } }
-      ] },
-    { "id": "demo-school", "parentId": "ou-schools", "kind": "org", "name": "Demo School", "rules": [] },
-    { "id": "ou-teachers", "parentId": "demo-school", "kind": "ou", "name": "Teachers", "rules": [] },
-    { "id": "ou-rooms", "parentId": "demo-school", "kind": "ou", "name": "Rooms", "rules": [] }
+    {"id": "root", "parentId": null, "kind": "root", "name": "Root", "rules": [{"id": "r-night", "type": "deny", "when": {"time": {"from": "00:00", "to": "06:00"}}}]},
+    {"id": "ou-restaurants", "parentId": "root", "kind": "ou", "name": "Restaurants", "rules": []},
+    {"id": "demo-restaurant", "parentId": "ou-restaurants", "kind": "org", "name": "Demo Restaurant", "rules": [{"id": "r-weekend", "type": "deny", "when": {"weekend": true}}]},
+    {"id": "ou-kitchen", "parentId": "demo-restaurant", "kind": "ou", "name": "Kitchen", "rules": []},
+    {"id": "ou-dining", "parentId": "demo-restaurant", "kind": "ou", "name": "Dining room", "rules": []},
+    {"id": "ou-schools", "parentId": "root", "kind": "ou", "name": "Schools", "rules": [{"id": "r-schools-weekend", "type": "deny", "when": {"weekend": true}}, {"id": "r-schools-holidays", "type": "deny", "when": {"holiday": true}}]},
+    {"id": "demo-school", "parentId": "ou-schools", "kind": "org", "name": "Demo School", "rules": []}
   ],
   "slots": [
-    { "id": "s-morning", "nodeId": "demo-restaurant", "name": "Morning", "start": "08:00", "end": "16:00", "rules": [] },
-    { "id": "s-evening", "nodeId": "demo-restaurant", "name": "Evening", "start": "16:00", "end": "24:00",
-      "rules": [{ "id": "r-evening", "type": "deny", "when": { "holiday": true } }] },
-    { "id": "s-period1", "nodeId": "demo-school", "name": "Period 1", "start": "08:00", "end": "08:50", "rules": [] },
-    { "id": "s-period2", "nodeId": "demo-school", "name": "Period 2", "start": "09:00", "end": "09:50", "rules": [] },
-    { "id": "s-period3", "nodeId": "demo-school", "name": "Period 3", "start": "10:00", "end": "10:50", "rules": [] }
+    {"id": "s-morning", "nodeId": "demo-restaurant", "name": "Morning", "start": "08:00", "end": "16:00", "rules": []},
+    {"id": "s-evening", "nodeId": "demo-restaurant", "name": "Evening", "start": "16:00", "end": "24:00", "rules": [{"id": "r-evening", "type": "deny", "when": {"holiday": true}}]},
+    {"id": "s-period1", "nodeId": "demo-school", "name": "Period 1", "start": "08:00", "end": "08:50", "rules": []},
+    {"id": "s-period2", "nodeId": "demo-school", "name": "Period 2", "start": "09:00", "end": "09:50", "rules": []},
+    {"id": "s-period3", "nodeId": "demo-school", "name": "Period 3", "start": "10:00", "end": "10:50", "rules": []}
+  ],
+  "resourceTypes": [
+    {"id": "t-employee", "nodeId": "demo-restaurant", "name": "Employee", "tags": [{"key": "role", "values": ["cook", "waiter", "bartender"], "multiple": false, "default": null}, {"key": "level", "values": ["junior", "senior"], "multiple": false, "default": "junior"}]},
+    {"id": "t-teacher", "nodeId": "demo-school", "name": "Teacher", "tags": [{"key": "subject", "values": ["chemistry", "physics", "math", "english"], "multiple": true, "default": null}, {"key": "contract", "values": ["full-time", "part-time"], "multiple": false, "default": "full-time"}]},
+    {"id": "t-room", "nodeId": "demo-school", "name": "Room", "tags": [{"key": "kind", "values": ["classroom", "chemistry lab", "gym"], "multiple": false, "default": "classroom"}]}
   ],
   "resources": [
-    { "id": "ana", "nodeId": "ou-dining", "name": "Ana", "tags": { "role": "waiter" },
-      "rules": [{ "id": "r-ana", "type": "deny", "when": { "day": "mon" } }] },
-    { "id": "ion", "nodeId": "ou-kitchen", "name": "Ion", "tags": { "role": "cook" }, "rules": [] },
-    { "id": "popescu", "nodeId": "ou-teachers", "name": "Mr. Popescu", "tags": { "type": "teacher", "subject": "chemistry" },
-      "rules": [{ "id": "r-popescu", "type": "deny", "when": { "time": { "from": "08:00", "to": "09:00" } } }] },
-    { "id": "lab", "nodeId": "ou-rooms", "name": "Chemistry lab", "tags": { "type": "room" }, "rules": [] }
+    {"id": "ana", "nodeId": "ou-dining", "typeId": "t-employee", "name": "Ana", "tags": {"role": ["waiter"], "level": ["senior"]}, "rules": [{"id": "r-ana", "type": "deny", "when": {"day": "mon"}}]},
+    {"id": "ion", "nodeId": "ou-kitchen", "typeId": "t-employee", "name": "Ion", "tags": {"role": ["cook"], "level": ["junior"]}, "rules": []},
+    {"id": "popescu", "nodeId": "demo-school", "typeId": "t-teacher", "name": "Mr. Popescu", "tags": {"subject": ["chemistry", "physics"], "contract": ["full-time"]}, "rules": [{"id": "r-popescu", "type": "deny", "when": {"time": {"from": "08:00", "to": "09:00"}}}]},
+    {"id": "lab", "nodeId": "demo-school", "typeId": "t-room", "name": "Chemistry lab", "tags": {"kind": ["chemistry lab"]}, "rules": []}
   ]
 }

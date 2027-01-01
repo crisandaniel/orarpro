@@ -19,11 +19,8 @@ export function subtreeIds(ws: Workspace, nodeId: string): Set<string> {
   return new Set([nodeId, ...childrenOf(ws, nodeId).flatMap((child) => [...subtreeIds(ws, child.id)])])
 }
 
-/** Resources are defined in the OUs of an organization, not on the organization or above it. */
-export function canHoldResources(ws: Workspace, nodeId: string): boolean {
-  const path = pathTo(ws, nodeId)
-  return path.at(-1)?.kind === 'ou' && path.some((n) => n.kind === 'org')
-}
+/** Resources belong to an organization: directly on it, or in one of its OUs. */
+export const canHoldResources = (ws: Workspace, nodeId: string) => pathTo(ws, nodeId).some((n) => n.kind === 'org')
 
 /** Removes the node and everything below it. The root cannot be removed. */
 export function removeNode(ws: Workspace, nodeId: string): Workspace {
@@ -33,13 +30,26 @@ export function removeNode(ws: Workspace, nodeId: string): Workspace {
     ...ws,
     nodes: ws.nodes.filter((n) => !gone.has(n.id)),
     slots: ws.slots.filter((s) => !gone.has(s.nodeId)),
+    resourceTypes: ws.resourceTypes.filter((t) => !gone.has(t.nodeId)),
     resources: ws.resources.filter((r) => !gone.has(r.nodeId)),
   }
 }
 
-/** Moves the node under another parent. Ignores moves that would create a cycle. */
+/**
+ * Moves the node under another parent. Returns the same workspace if the move would create a cycle,
+ * or would leave resources outside an organization or without access to their type.
+ */
 export function moveNode(ws: Workspace, nodeId: string, parentId: string): Workspace {
   const node = ws.nodes.find((n) => n.id === nodeId)
-  if (!node || node.parentId === null || subtreeIds(ws, nodeId).has(parentId)) return ws
-  return { ...ws, nodes: ws.nodes.map((n) => (n.id === nodeId ? { ...n, parentId } : n)) }
+  const below = subtreeIds(ws, nodeId)
+  if (!node || node.parentId === null || below.has(parentId)) return ws
+  const moved = { ...ws, nodes: ws.nodes.map((n) => (n.id === nodeId ? { ...n, parentId } : n)) }
+  const ok = ws.resources
+    .filter((r) => below.has(r.nodeId))
+    .every((r) => canHoldResources(moved, r.nodeId) && typesFor(moved, r.nodeId).some((t) => t.id === r.typeId))
+  return ok ? moved : ws
 }
+
+/** The resource types that can be used on a node: its own and the inherited ones. */
+export const typesFor = (ws: Workspace, nodeId: string) =>
+  pathTo(ws, nodeId).flatMap((node) => ws.resourceTypes.filter((t) => t.nodeId === node.id))

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { availability } from '../src/engine/availability'
 import { orthodoxEaster, romanianHolidays, timesOverlap } from '../src/engine/calendar'
+import { addTag, removeTag, removeValue, renameTag, replaceValue } from '../src/engine/resourceTypes'
 import { ruleError } from '../src/engine/rules'
 import { canHoldResources, moveNode, removeNode } from '../src/engine/tree'
 import type { Rule, Workspace } from '../src/engine/types'
@@ -76,13 +77,13 @@ describe('tree', () => {
     expect(ws.resources.map((r) => r.id)).toEqual(['popescu', 'lab'])
     expect(validate(ws)).toEqual([])
   })
-  it('only lets OUs inside an organization hold resources', () => {
+  it('only lets organizations and their OUs hold resources', () => {
     const allowed = fresh().nodes.filter((n) => canHoldResources(fresh(), n.id)).map((n) => n.name)
-    expect(allowed).toEqual(['Kitchen', 'Dining room', 'Teachers', 'Rooms'])
+    expect(allowed).toEqual(['Demo Restaurant', 'Kitchen', 'Dining room', 'Demo School'])
   })
   it('lists resources in tree order, so each OU stays together', () => {
     const ws = fresh()
-    ws.resources.push({ id: 'dan', nodeId: 'ou-kitchen', name: 'Dan', tags: {}, rules: [] })
+    ws.resources.push({ id: 'dan', nodeId: 'ou-kitchen', typeId: 't-employee', name: 'Dan', tags: { role: ['cook'], level: ['junior'] }, rules: [] })
     expect(availability(ws, 'root').map((r) => r.resource.name)).toEqual(['Ion', 'Dan', 'Ana', 'Mr. Popescu', 'Chemistry lab'])
   })
   it('does not remove the root or create cycles', () => {
@@ -93,6 +94,51 @@ describe('tree', () => {
   it('a moved node takes on the rules of its new parent', () => {
     const ws = moveNode(fresh(), 'demo-restaurant', 'ou-schools')
     expect(summary(ws, 'demo-restaurant').Ion).toBe('ME ME - - ME - -')
+  })
+})
+
+describe('resource types', () => {
+  const tagsOf = (ws: Workspace, id: string) => ws.resources.find((r) => r.id === id)!.tags
+
+  it('gives the default of a new tag to existing resources of that type only', () => {
+    const ws = addTag(fresh(), 't-employee', { key: 'shift', values: ['day', 'night'], multiple: false, default: 'day' })
+    expect(tagsOf(ws, 'ana')).toEqual({ role: ['waiter'], level: ['senior'], shift: ['day'] })
+    expect(tagsOf(ws, 'popescu')).not.toHaveProperty('shift')
+    expect(validate(ws)).toEqual([])
+  })
+  it('requires a default when the type already has resources', () => {
+    expect(() => addTag(fresh(), 't-room', { key: 'floor', values: ['1'], multiple: false, default: null })).toThrow('default')
+  })
+  it('renames tags and values everywhere', () => {
+    const ws = renameTag(replaceValue(fresh(), 't-employee', 'level', 'junior', 'trainee'), 't-employee', 'level', 'seniority')
+    expect(tagsOf(ws, 'ion')).toEqual({ role: ['cook'], seniority: ['trainee'] })
+    expect(ws.resourceTypes[0].tags[1]).toEqual({ key: 'seniority', values: ['trainee', 'senior'], multiple: false, default: 'trainee' })
+    expect(validate(ws)).toEqual([])
+  })
+  it('removes a value in use only by replacing it', () => {
+    expect(() => removeValue(fresh(), 't-teacher', 'subject', 'physics')).toThrow('in use')
+    const ws = replaceValue(fresh(), 't-teacher', 'subject', 'physics', 'chemistry')
+    expect(tagsOf(ws, 'popescu').subject).toEqual(['chemistry'])
+    expect(validate(ws)).toEqual([])
+  })
+  it('removes a tag from the type and its resources', () => {
+    const ws = removeTag(fresh(), 't-teacher', 'contract')
+    expect(tagsOf(ws, 'popescu')).toEqual({ subject: ['chemistry', 'physics'] })
+    expect(validate(ws)).toEqual([])
+  })
+  it('does not move an OU away from the type its resources use', () => {
+    const ws = fresh()
+    expect(moveNode(ws, 'ou-kitchen', 'demo-school')).toBe(ws)
+    expect(moveNode(ws, 'ou-kitchen', 'ou-dining')).not.toBe(ws)
+  })
+  it('rejects resources that do not match their type', () => {
+    const broken = (change: (ws: Workspace) => void) => { const ws = fresh(); change(ws); return validate(ws).join() }
+    expect(broken((ws) => { ws.resources[0].tags.role = ['pilot'] })).toMatch('does not accept')
+    expect(broken((ws) => { ws.resources[0].tags.role = [] })).toMatch('required')
+    expect(broken((ws) => { ws.resources[0].tags.role = ['cook', 'waiter'] })).toMatch('single value')
+    expect(broken((ws) => { ws.resources[0].tags.color = ['red'] })).toMatch('not a tag')
+    expect(broken((ws) => { ws.resources[0].typeId = 't-room' })).toMatch('not available')
+    expect(broken((ws) => { ws.resourceTypes[0].tags[0].default = 'pilot' })).toMatch('default')
   })
 })
 
@@ -117,7 +163,7 @@ describe('validation', () => {
     period.calendar.end = '2027-12-31'
     expect(validate(period).join()).toMatch('at most')
     expect(parseWorkspace('{')).toEqual({ errors: ['The file is not valid JSON.'] })
-    for (const junk of [null, [], {}, { version: 1 }, { version: 1, calendar: { country: 'RO' }, nodes: [null], slots: [], resources: [] }]) {
+    for (const junk of [null, [], {}, { version: 1 }, { version: 2 }, { version: 2, calendar: { country: 'RO' }, nodes: [null], slots: [], resourceTypes: [], resources: [] }]) {
       expect(validate(junk).length).toBeGreaterThan(0)
     }
   })

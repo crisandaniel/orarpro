@@ -39,18 +39,39 @@ export interface Slot {
   rules: Rule[]
 }
 
-export interface Resource {
+/** A tag every resource of a type must have, with the values it accepts. */
+export interface TagDef {
+  key: string
+  values: string[]
+  /** May a resource have several values at once? */
+  multiple: boolean
+  /** Preselected on new resources, and given to existing ones when the tag is added. */
+  default: string | null
+}
+
+/** What a resource is: Teacher, Room, Employee. Available on its node and everywhere below it. */
+export interface ResourceType {
   id: string
   nodeId: string
   name: string
-  tags: Record<string, string>
+  tags: TagDef[]
+}
+
+export interface Resource {
+  id: string
+  nodeId: string
+  typeId: string
+  name: string
+  /** Exactly the tags of its type. Always a list, even for tags with a single value. */
+  tags: Record<string, string[]>
   rules: Rule[]
 }
 
 export interface Workspace {
-  version: 1
+  version: 2
   calendar: { country: 'RO'; start: string; end: string }
   nodes: TreeNode[]
   slots: Slot[]
+  resourceTypes: ResourceType[]
   resources: Resource[]
 }

@@ -1,7 +1,9 @@
 // Checks an imported JSON before it reaches the app.
 
 import { addDays, isDate, isTime } from './calendar'
+import { tagsError } from './resourceTypes'
 import { ruleError } from './rules'
+import { canHoldResources, typesFor } from './tree'
 import type { Workspace } from './types'
 
 /** Longest period shown, so the table stays usable. */
@@ -18,13 +20,27 @@ export function periodError(start: unknown, end: unknown): string | null {
   return null
 }
 
+function tagDefsError(tags: unknown): string | null {
+  if (!Array.isArray(tags) || !tags.every(isObject)) return '"tags" must be a list of objects'
+  if (new Set(tags.map((t) => t.key)).size !== tags.length) return 'duplicate tag'
+  for (const { key, values, multiple, default: fallback } of tags) {
+    if (!isText(key)) return 'tag without a key'
+    if (!Array.isArray(values) || values.length === 0 || !values.every(isText)) return `tag "${key}" needs a list of values`
+    if (new Set(values).size !== values.length) return `tag "${key}" has duplicate values`
+    if (typeof multiple !== 'boolean') return `tag "${key}": "multiple" must be true or false`
+    if (fallback !== null && !(values as unknown[]).includes(fallback)) return `tag "${key}": the default is not one of its values`
+  }
+  return null
+}
+
 /** List of problems. Empty = the file is valid and can be treated as a Workspace. */
 export function validate(data: unknown): string[] {
-  if (!isObject(data) || data.version !== 1) return ['Not an OrarPro file ("version": 1 is missing).']
-  const { calendar, nodes, slots, resources } = data as Raw
+  if (!isObject(data)) return ['Not an OrarPro file.']
+  if (data.version !== 2) return [`This version of OrarPro reads files with "version": 2, this one has ${String(data.version)}.`]
+  const { calendar, nodes, slots, resourceTypes, resources } = data as Raw
   if (!isObject(calendar) || calendar.country !== 'RO') return ['The calendar is missing or its country is not "RO".']
-  if (![nodes, slots, resources].every((list) => Array.isArray(list) && list.every(isObject))) {
-    return ['"nodes", "slots" and "resources" must be lists of objects.']
+  if (![nodes, slots, resourceTypes, resources].every((list) => Array.isArray(list) && list.every(isObject))) {
+    return ['"nodes", "slots", "resourceTypes" and "resources" must be lists of objects.']
   }
 
   const errors: string[] = []
@@ -32,12 +48,13 @@ export function validate(data: unknown): string[] {
   if (period) errors.push(period)
 
   const ids = new Set<unknown>()
-  for (const item of [nodes, slots, resources].flat() as Raw[]) {
+  for (const item of [nodes, slots, resourceTypes, resources].flat() as Raw[]) {
     const label = isText(item.name) ? `"${item.name}"` : `item ${String(item.id)}`
     if (!isText(item.id)) errors.push(`${label}: missing id`)
     else if (ids.has(item.id)) errors.push(`${label}: duplicate id (${item.id})`)
     ids.add(item.id)
     if (!isText(item.name)) errors.push(`${label}: missing name`)
+    if ((resourceTypes as unknown[]).includes(item)) continue // types have no rules
     if (!Array.isArray(item.rules)) errors.push(`${label}: "rules" must be a list`)
     else for (const rule of item.rules) {
       const error = ruleError(rule)
@@ -60,16 +77,27 @@ export function validate(data: unknown): string[] {
     if (id !== null) errors.push(`"${node.name}": not connected to the root`)
   }
 
-  for (const item of [slots, resources].flat() as Raw[]) {
+  for (const item of [slots, resourceTypes, resources].flat() as Raw[]) {
     if (!parents.has(item.nodeId)) errors.push(`"${item.name}": node ${String(item.nodeId)} does not exist`)
   }
   for (const slot of slots as Raw[]) {
     if (!isTime(slot.start) || !isTime(slot.end) || slot.start === slot.end) errors.push(`"${slot.name}": invalid times`)
   }
-  for (const resource of resources as Raw[]) {
-    if (!isObject(resource.tags) || !Object.values(resource.tags).every((v) => typeof v === 'string')) {
-      errors.push(`"${resource.name}": "tags" may only contain text`)
-    }
+  for (const type of resourceTypes as Raw[]) {
+    const error = tagDefsError(type.tags)
+    if (error) errors.push(`"${type.name}": ${error}`)
+  }
+  // The checks below walk the tree and read the types, so those have to be sound first.
+  if (errors.length) return errors
+
+  const ws = data as unknown as Workspace
+  for (const resource of ws.resources) {
+    const type = typesFor(ws, resource.nodeId).find((t) => t.id === resource.typeId)
+    const error = !canHoldResources(ws, resource.nodeId) ? 'not inside an organization'
+      : !type ? `type ${String(resource.typeId)} is not available here`
+      : !isObject(resource.tags) ? 'missing tags'
+      : tagsError(type, resource.tags)
+    if (error) errors.push(`"${resource.name}": ${error}`)
   }
   return errors
 }

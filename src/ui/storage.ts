@@ -2,7 +2,7 @@ import type { Workspace } from '../engine/types'
 import { parseWorkspace } from '../engine/validate'
 import example from '../example.json'
 
-const KEY = 'orarpro.workspace'
+const KEY = 'orarpro.workspace.v2'
 
 export const exampleWorkspace = () => structuredClone(example) as unknown as Workspace
 
