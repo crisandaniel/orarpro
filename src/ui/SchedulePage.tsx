@@ -6,7 +6,7 @@ import { hoursBetween, hoursInWeek, problems, problemsAdded, sameAssignment, sch
 import { orgNodes } from '../engine/tree'
 import type { Assignment, Demand, TreeNode, Workspace } from '../engine/types'
 import { DateHeader, formatSlotDate } from './DateHeader'
-import { amount, kindText, ownerName } from './DemandPage'
+import { amount, kindText, ownerName, range } from './DemandPage'
 import { solve } from './solve'
 
 interface Props {
@@ -51,7 +51,7 @@ export function SchedulePage({ ws, org, period, onChange }: Props) {
       onChange({ ...ws, assignments: [...ws.assignments, ...assignments] })
       setMessage(assignments.length === 0
         ? 'Nobody else can be added without breaking a rule.'
-        : `Filled ${assignments.length} places. ${optimal ? 'No schedule has fewer empty ones.' : 'Time ran out: a better schedule may exist.'}`)
+        : `Filled ${assignments.length} places. ${optimal ? 'This is the best possible with these people and rules.' : 'Time ran out: a better schedule may exist.'}`)
     } catch (error) {
       setMessage(`The schedule could not be generated. ${error instanceof Error ? error.message : ''}`)
     }
@@ -151,7 +151,7 @@ function DemandTable({ ws, rows, picked, isBad, onPick }: { ws: Workspace; rows:
                         aria-label={`${ownerName(ws, demand)}, ${kindText(ws, demand)}, ${formatSlotDate(date)}, ${slot.name}: ${assigned.length} of ${demand.min}`}
                         onClick={() => onPick(isPicked ? null : { demandId: demand.id, slotId: slot.id, date })}
                       >
-                        <span className="top"><span>{slot.name}</span><b>{assigned.length}/{demand.min}</b></span>
+                        <span className="top"><span>{slot.name}</span><b>{assigned.length}/{range(demand)}</b></span>
                         {!demand.shared && assigned.map((r) => (
                           <span key={r.id} className={isBad({ resourceId: r.id, slotId: slot.id, date }) ? 'who bad' : 'who'}>{r.name}</span>
                         ))}
@@ -184,7 +184,7 @@ interface PanelProps {
 function AssignPanel({ ws, rows, picked, found, onToggle, onClose }: PanelProps) {
   const demand = rows.find((r) => r.demand.id === picked?.demandId)?.demand
   const slot = ws.slots.find((s) => s.id === picked?.slotId)
-  if (!picked || !demand || !slot) return <p className="empty">Click a slot to choose who works in it.</p>
+  if (!picked || !demand || !slot) return <p className="empty">Assigned / minimum–ideal. Red: below the minimum. Yellow: below the ideal. Green: ideal reached. Click a slot to choose who works in it.</p>
 
   const assigned = rows.find((r) => r.demand.id === demand.id)!.days.find((d) => d.date === picked.date)?.slots.find((s) => s.slot.id === slot.id)?.assigned ?? []
   const direct = ws.assignments.filter((a) => a.demandId === demand.id && a.slotId === slot.id && a.date === picked.date).map((a) => a.resourceId)

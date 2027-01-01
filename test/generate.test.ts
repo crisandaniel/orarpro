@@ -24,21 +24,24 @@ async function run(ws: Workspace, orgId: string) {
   const { assignments, optimal } = await generate(ws, orgId, solve)
   const after = { ...ws, assignments: [...ws.assignments, ...assignments] }
   const missing = schedule(after, orgId).flatMap((r) => r.days.flatMap((d) => d.slots.map((s) => Math.max(0, r.demand.min - s.assigned.length))))
-  return { after, added: assignments, optimal, missing: missing.reduce((a, b) => a + b, 0) }
+  const belowIdeal = schedule(after, orgId).flatMap((r) => r.days.flatMap((d) => d.slots.map((s) => Math.max(0, r.demand.ideal - s.assigned.length))))
+  const sum = (list: number[]) => list.reduce((a, b) => a + b, 0)
+  return { after, added: assignments, optimal, missing: sum(missing), belowIdeal: sum(belowIdeal) }
 }
 
 it.each([
   // The numbers were also found by a separate model in OR-Tools CP-SAT.
-  ['generic-org', 14],
-  ['demo-restaurant', 12],
-  ['demo-school', 0],
-  ['demo-factory', 113],
-])('fills %s without breaking anything, leaving %i placeholders', async (org, missing) => {
+  ['generic-org', 14, 27],
+  ['demo-restaurant', 12, 42],
+  ['demo-school', 0, 0],
+  ['demo-factory', 113, 192],
+])('fills %s without breaking anything, leaving %i below the minimums and %i below the ideals', async (org, missing, belowIdeal) => {
   const result = await run(fresh(), org)
   expect(result.optimal).toBe(true)
   expect(problems(result.after, org)).toEqual([])
   expect(validate(result.after)).toEqual([])
   expect(result.missing).toBe(missing)
+  expect(result.belowIdeal).toBe(belowIdeal)
 })
 
 it('keeps what is already there and adds nothing the second time', async () => {

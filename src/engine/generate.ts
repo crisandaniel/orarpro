@@ -1,5 +1,6 @@
 // Module 4: fills the schedule. Uses only available people and never breaks a rule or a limit. Where nobody can
-// work the place stays empty: a placeholder. There is always an answer, with as few placeholders as possible.
+// work the place stays empty: a placeholder. There is always an answer, with as few placeholders as possible and,
+// among those, as close to the ideal numbers as possible.
 //
 // What is already in the schedule is kept as it is, even if it has problems.
 
@@ -8,7 +9,7 @@ import { addDays, dateRange, mondayOf, slotSpan } from './calendar'
 import { activeSlots, candidates, demandsIn } from './demand'
 import { isLimit } from './rules'
 import { pathTo } from './tree'
-import type { Assignment, LimitRule, Resource, Workspace } from './types'
+import type { Assignment, Demand, LimitRule, Resource, Workspace } from './types'
 
 /** Solves a linear program in LP format. Returns the value of every variable. */
 export type Solve = (lp: string) => Promise<{ values: Record<string, number>; optimal: boolean }>
@@ -16,7 +17,7 @@ export type Solve = (lp: string) => Promise<{ values: Record<string, number>; op
 export interface Generated {
   /** Only the new ones. */
   assignments: Assignment[]
-  /** False if time ran out: the schedule is valid, but one with fewer placeholders may exist. */
+  /** False if time ran out: the schedule is valid, but a better one may exist. */
   optimal: boolean
 }
 
@@ -50,17 +51,25 @@ export function buildModel(ws: Workspace, orgId: string): { lp: string; shifts: 
   const fixed = ws.assignments.map((a) => toShift(a, null))
   const shifts: Shift[] = []
   const lines: string[] = []
-  const penalties: string[] = []
+  const placeholders: string[] = []
+  const belowIdeal: string[] = []
   const placesOf = (slotId: string, date: string) =>
     [...fixed, ...shifts].filter((s) => s.assignment.slotId === slotId && s.assignment.date === date)
 
-  /** At least `min` of these, or a placeholder for each one missing. */
-  function atLeast(min: number, chosen: Shift[]) {
-    const missing = min - chosen.filter((s) => s.name === null).length
+  /** At least this many of these, or a penalty for each one missing. */
+  function atLeast(count: number, chosen: Shift[], penalties: string[], prefix: string) {
+    const missing = count - chosen.filter((s) => s.name === null).length
     if (missing <= 0) return
-    const placeholder = `p${penalties.length}`
-    penalties.push(placeholder)
-    lines.push(`${[...chosen.flatMap((s) => s.name ?? []), placeholder].join(' + ')} >= ${missing}`)
+    const penalty = `${prefix}${penalties.length}`
+    penalties.push(penalty)
+    mostPenalties += missing
+    lines.push(`${[...chosen.flatMap((s) => s.name ?? []), penalty].join(' + ')} >= ${missing}`)
+  }
+
+  let mostPenalties = 0
+  function want({ min, ideal }: Demand, chosen: Shift[]) {
+    atLeast(min, chosen, placeholders, 'p')
+    atLeast(ideal, chosen, belowIdeal, 'i')
   }
 
   // 1. Who could take each place.
@@ -74,16 +83,16 @@ export function buildModel(ws: Workspace, orgId: string): { lp: string; shifts: 
           .filter((p) => !here.some((s) => s.assignment.resourceId === p.resource.id))
           .map((p, i) => toShift({ demandId: demand.id, resourceId: p.resource.id, slotId: slot.id, date }, `x${shifts.length + i}`))
         shifts.push(...free)
-        atLeast(demand.min, [...here, ...free])
-        // No more than needed.
-        if (free.length > 0) lines.push(`${free.map((s) => s.name).join(' + ')} <= ${Math.max(0, demand.min - here.length)}`)
+        want(demand, [...here, ...free])
+        // No more than the ideal.
+        if (free.length > 0) lines.push(`${free.map((s) => s.name).join(' + ')} <= ${Math.max(0, demand.ideal - here.length)}`)
       }
     }
   }
   for (const demand of demands.filter((d) => d.shared)) {
     const people = new Set(candidates(ws, demand).map((r) => r.id))
     for (const date of dates) {
-      for (const slot of activeSlots(ws, demand, date)) atLeast(demand.min, placesOf(slot.id, date).filter((s) => people.has(s.assignment.resourceId)))
+      for (const slot of activeSlots(ws, demand, date)) want(demand, placesOf(slot.id, date).filter((s) => people.has(s.assignment.resourceId)))
     }
   }
 
@@ -102,11 +111,13 @@ export function buildModel(ws: Workspace, orgId: string): { lp: string; shifts: 
     for (const line of workedDays(`d${resource.id.replace(/\W/g, '_')}_${extra.length}`, extra)) lines.push(line)
   }
 
+  // One placeholder costs more than everything else together, so an ideal is never reached at the price of a minimum.
+  const cost = [...placeholders.map((p) => `${mostPenalties + 1} ${p}`), ...belowIdeal]
   const names = [...shifts.map((s) => s.name!), ...extra]
   return {
     shifts,
     lp: [
-      'Minimize', ` obj: ${penalties.join(' + ') || `0 ${names[0]}`}`,
+      'Minimize', ` obj: ${cost.join(' + ') || `0 ${names[0]}`}`,
       'Subject To', ...lines.map((l, i) => ` c${i}: ${l}`),
       'Binary', ...names.map((n) => ` ${n}`),
       'End',

@@ -34,7 +34,8 @@ With Docker: `docker compose up --build`, then http://localhost:8080
 - **Assignment**: a resource filling a demand in a slot on a date. Bad ones are allowed and reported
   (`src/engine/schedule.ts`), never blocked.
 - **Placeholder**: a place nobody fills, i.e. below a demand's minimum. Not stored, only counted.
-- **Generator** (`src/engine/generate.ts`): fills the empty places with as few placeholders as possible. Never
+- **Generator** (`src/engine/generate.ts`): fills the empty places with as few placeholders as possible, then as
+  close to the ideals as possible. Never
   breaks a rule, keeps what is already there. Runs in the browser with HiGHS (WebAssembly), in a worker.
 
 Full example: [`src/example.json`](src/example.json). Exports use the same format. "Generic" in

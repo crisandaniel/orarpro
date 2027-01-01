@@ -25,6 +25,9 @@ export const kindText = (ws: Workspace, demand: Demand) =>
 export const amount = ({ min, ideal, shared }: Demand) =>
   (min === ideal ? `${min}` : `${min}, ideally ${ideal}`) + (shared ? ' of those working' : '')
 
+/** "1–2" for at least 1, ideally 2. */
+export const range = ({ min, ideal }: Demand) => (min === ideal ? `${min}` : `${min}–${ideal}`)
+
 /** What an organization needs, and whether enough resources are available for it. */
 export function DemandPage({ ws, org, period, onChange }: Props) {
   const [editing, setEditing] = useState<string | 'new' | null>(null)
@@ -202,7 +205,7 @@ function CoverageTable({ ws, org }: { ws: Workspace; org: TreeNode }) {
             <strong>{ownerName(ws, row.demand)} · {formatSlotDate(picked.date)} · {cell.slot.name}: needs {amount(row.demand)}, {cell.available.length} available</strong>
             <p>{cell.available.map((r) => r.name).join(', ') || 'Nobody is available.'}</p>
           </>
-        ) : <p>Available / minimum. Click a slot to see who is available. Each row is checked on its own, so the same person can count in several rows.</p>}
+        ) : <p>Available / minimum–ideal. Click a slot to see who is available. Each row is checked on its own, so the same person can count in several rows.</p>}
       </div>
     </>
   )
@@ -234,7 +237,7 @@ function CoverageRow({ ws, row: { demand, days }, picked, onPick }: RowProps) {
                 key={slot.id} className={`slot cover ${status}`} aria-pressed={isPicked}
                 aria-label={`${ownerName(ws, demand)}, ${kindText(ws, demand)}, ${formatSlotDate(date)}, ${slot.name}: ${available.length} available, ${demand.min} needed`}
                 onClick={() => onPick(isPicked ? null : { demandId: demand.id, date, slotId: slot.id })}
-              ><span>{slot.name}</span> <b>{available.length}/{demand.min}</b></button>
+              ><span>{slot.name}</span> <b>{available.length}/{range(demand)}</b></button>
             )
           })}
         </td>
