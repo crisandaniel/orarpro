@@ -9,6 +9,8 @@ export interface Moment {
   slot: Pick<Slot, 'start' | 'end'>
 }
 
+export const WEEK: Day[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+
 interface ConditionDef<V> {
   matches: (value: V, at: Moment) => boolean
   isValid: (value: unknown) => boolean
@@ -18,6 +20,15 @@ interface ConditionDef<V> {
 export const DAY_LABELS: Record<Day, string> = {
   mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday',
 }
+
+/** ['mon', 'fri'] -> "Mondays and Fridays", always in week order. */
+export function formatDays(days: Day[]): string {
+  const names = WEEK.filter((d) => days.includes(d)).map((d) => `${DAY_LABELS[d]}s`)
+  return names.length < 2 ? names.join() : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+}
+
+const isDayList = (v: unknown) =>
+  Array.isArray(v) && v.length > 0 && new Set(v).size === v.length && v.every((d) => WEEK.includes(d))
 
 const CONDITIONS: { [K in keyof Required<When>]: ConditionDef<NonNullable<When[K]>> } = {
   weekend: {
@@ -34,6 +45,11 @@ const CONDITIONS: { [K in keyof Required<When>]: ConditionDef<NonNullable<When[K
     matches: (day, at) => dayOf(at.date) === day,
     isValid: (v) => typeof v === 'string' && Object.hasOwn(DAY_LABELS, v),
     describe: (day) => `on ${DAY_LABELS[day]}s`,
+  },
+  days: {
+    matches: (days, at) => days.includes(dayOf(at.date)),
+    isValid: isDayList,
+    describe: (days) => `on ${formatDays(days)}`,
   },
   date: {
     matches: (date, at) => at.date === date,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { availability } from '../src/engine/availability'
 import { orthodoxEaster, romanianHolidays, timesOverlap } from '../src/engine/calendar'
 import { addTag, removeTag, removeValue, renameTag, replaceValue } from '../src/engine/resourceTypes'
+import { candidates, cleanDemands, coverage } from '../src/engine/demand'
 import { ruleError } from '../src/engine/rules'
 import { canHoldResources, moveNode, orgNodes, placesFor, removeNode, typesInOrg } from '../src/engine/tree'
 import type { Rule, Workspace } from '../src/engine/types'
@@ -156,6 +157,61 @@ describe('resource types', () => {
   })
 })
 
+describe('demand, on the generic organization', () => {
+  const generic = () => structuredClone(demo) as unknown as Workspace
+  /** One line per demand: free resources / minimum in each day's slot, or "-" when nothing is needed. */
+  const table = (ws: Workspace) => coverage(ws, 'generic-org').map(({ demand, days }) =>
+    days.map((d) => d.slots.map((s) => `${s.available.length}/${demand.min}${s.status === 'short' ? '!' : ''}`).join(',') || '-').join(' '))
+
+  it('compares what is needed with who is free', () => {
+    expect(table(generic())).toEqual([
+      '2/2 1/2! 2/2 2/2 2/2 2/2 -', // OU 1, 2 x tag1=a: A2 is away on Tuesday, closed on Sunday
+      '4/1 4/1 - 3/1 3/1 4/1 -', //   B1, 1 x tag2=x: B1 is stopped on Wednesday, A4 is away on Thursday and Friday
+      '- - - - - 5/4 -', //           whole organization, Saturday only: everyone but A5
+    ])
+  })
+  it('fills a node from below it and a resource from its whole organization', () => {
+    const ws = generic()
+    const names = (i: number) => candidates(ws, ws.demands[i]).map((r) => r.name)
+    expect(names(0)).toEqual(['A1', 'A2'])
+    expect(names(1)).toEqual(['A1', 'A3', 'A4', 'A5'])
+  })
+  it('follows changes to the resource type', () => {
+    const renamed = renameTag(replaceValue(generic(), 't-a', 'tag1', 'a', 'z'), 't-a', 'tag1', 'kind')
+    expect(renamed.demands[0].tags).toEqual({ kind: ['z'] })
+    expect(table(renamed)).toEqual(table(generic()))
+    expect(validate(renamed)).toEqual([])
+    const ws = generic()
+    ws.resources = ws.resources.filter((r) => r.typeId !== 't-a')
+    expect(() => removeValue(ws, 't-a', 'tag1', 'a')).toThrow('in use')
+  })
+  it('drops demands whose owner or slots are gone', () => {
+    const ws = generic()
+    ws.resources = ws.resources.filter((r) => r.id !== 'b1')
+    ws.slots = ws.slots.filter((s) => s.id !== 'generic-org-s3')
+    const ids = cleanDemands(ws).demands.map((d) => d.id)
+    expect(ids).toContain('demand-1')
+    expect(ids).not.toContain('demand-2')
+    expect(ids).not.toContain('demand-3')
+    expect(validate(cleanDemands(removeNode(generic(), 'generic-org')))).toEqual([])
+  })
+  it('rejects broken demands and accepts files from before demand existed', () => {
+    for (const change of [{ min: 3, ideal: 2 }, { min: 1.5 }, { slotIds: [] }, { days: ['monday'] }, { tags: { tag1: ['nope'] } }, { owner: { kind: 'node', id: 'root' } }]) {
+      const ws = generic()
+      Object.assign(ws.demands[0], change)
+      expect(validate(ws)).toHaveLength(1)
+    }
+    const { demands: _, ...old } = generic()
+    expect(parseWorkspace(JSON.stringify(old))).toMatchObject({ workspace: { demands: [] } })
+  })
+  it('blocks several days with one rule', () => {
+    const ws = fresh()
+    ws.resources.find((r) => r.id === 'ion')!.rules = [deny({ days: ['fri', 'tue'] })]
+    expect(summary(ws, 'ou-kitchen').Ion).toBe('ME - M M - - -')
+    expect(availability(ws, 'ou-kitchen')[0].days[1].slots[0].denials[0].text).toBe('Not on Tuesdays and Fridays')
+  })
+})
+
 describe('validation', () => {
   it('accepts the example', () => expect(validate(example)).toEqual([]))
 
@@ -186,7 +242,7 @@ describe('validation', () => {
     period.calendar.end = '2027-12-31'
     expect(validate(period).join()).toMatch('at most')
     expect(parseWorkspace('{')).toEqual({ errors: ['The file is not valid JSON.'] })
-    for (const junk of [null, [], {}, { version: 1 }, { version: 2 }, { version: 2, calendar: { country: 'RO' }, nodes: [null], slots: [], resourceTypes: [], resources: [] }]) {
+    for (const junk of [null, [], {}, { version: 1 }, { version: 2 }, { version: 2, calendar: { country: 'RO' }, nodes: [null], slots: [], resourceTypes: [], resources: [], demands: [] }]) {
       expect(validate(junk).length).toBeGreaterThan(0)
     }
   })

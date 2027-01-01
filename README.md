@@ -1,7 +1,7 @@
 # OrarPro v2
 
-A schedule generator built from small modules. Only the first one exists so far: **availability**
-(who can work, and when). No login, no database, no solver.
+A schedule generator built from small modules. Two exist so far: **availability**
+(who can work, and when) and **demand** (how many are needed, and whether enough are available). No login, no database, no solver.
 
 The old version is on the `old` branch.
 
@@ -25,9 +25,12 @@ With Docker: `docker compose up --build`, then http://localhost:8080
   values each one accepts. Types are inherited like rules, and editing one updates its resources.
 - **Resource**: a person, a room, anything. It has a type, a value for each of its tags, and lives on an
   organization or in one of its OUs.
+- **Demand**: how many resources of a type are needed in some slots, with a minimum and an ideal. Asked for by
+  a node (filled from below it) or by a resource (filled from its organization). Not inherited.
 - **Rule**: can be attached to a node, a slot or a resource. A single `deny` is enough to block.
 
-Full example: [`src/example.json`](src/example.json). Exports use the same format.
+Full example: [`src/example.json`](src/example.json). Exports use the same format. "Generic" in
+it is a small, abstract organization with one case of every feature; extend it first, tests run on it.
 
 ## Adding things
 
@@ -41,7 +44,7 @@ Full example: [`src/example.json`](src/example.json). Exports use the same forma
 ## Roadmap
 
 1. ~~Availability~~
-2. Demand: how many people each slot needs
+2. ~~Demand~~
 3. Assignment: the solver (the `orarpro-solver` project)
 4. Limits: hours per week, rest time
 5. Preferences

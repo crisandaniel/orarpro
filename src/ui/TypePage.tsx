@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { defaultTags, resourcesOf, tagsError } from '../engine/resourceTypes'
+import { defaultTags, demandsOf, resourcesOf, tagsError } from '../engine/resourceTypes'
 import { describeRule } from '../engine/rules'
 import { orgNodes, placesFor } from '../engine/tree'
 import type { Resource, ResourceType, TreeNode, Workspace } from '../engine/types'
@@ -21,7 +21,7 @@ export function TypePage({ ws, org, type, onChange }: Props) {
   const [openId, setOpenId] = useState<string | null>(null)
   const places = placesFor(ws, org.id, type.id)
   const resources = resourcesOf(ws, type.id).filter((r) => places.some((n) => n.id === r.nodeId))
-  const used = resourcesOf(ws, type.id).length
+  const used = resourcesOf(ws, type.id).length + demandsOf(ws, type.id).length
   const definedOn = ws.nodes.find((n) => n.id === type.nodeId)!
   const isShared = !orgNodes(ws, org.id).some((n) => n.id === type.nodeId)
 
@@ -37,7 +37,7 @@ export function TypePage({ ws, org, type, onChange }: Props) {
             onSave={(name) => onChange({ ...ws, resourceTypes: ws.resourceTypes.map((t) => (t.id === type.id ? { ...t, name } : t)) })}
           />
           <button
-            className="danger" disabled={used > 0} title={used > 0 ? 'Delete its resources first' : undefined}
+            className="danger" disabled={used > 0} title={used > 0 ? 'Delete its resources and demand first' : undefined}
             onClick={() => onChange({ ...ws, resourceTypes: ws.resourceTypes.filter((t) => t.id !== type.id) })}
           >Delete type</button>
         </div>

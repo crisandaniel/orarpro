@@ -1,11 +1,10 @@
 import { Fragment, useState } from 'react'
 import { availability } from '../engine/availability'
-import { dateRange, dayOf, formatDate, holidayName, isWeekend } from '../engine/calendar'
-import { DAY_LABELS } from '../engine/rules'
+import { dateRange, formatDate } from '../engine/calendar'
 import { pathTo } from '../engine/tree'
 import type { TreeNode, Workspace } from '../engine/types'
+import { DateHeader, formatSlotDate } from './DateHeader'
 
-const shortDay = (date: string) => DAY_LABELS[dayOf(date)].slice(0, 3)
 
 interface Picked { resourceId: string; date: string; slotId: string }
 
@@ -33,14 +32,7 @@ export function AvailabilityTable({ ws, node }: { ws: Workspace; node: TreeNode 
           <thead>
             <tr>
               <th scope="col">Resource</th>
-              {dates.map((date) => {
-                const holiday = holidayName(date)
-                return (
-                  <th key={date} scope="col" className={holiday || isWeekend(date) ? 'off' : undefined} title={holiday}>
-                    {shortDay(date)}<br /><small>{formatDate(date)}{holiday && ' ★'}</small>
-                  </th>
-                )
-              })}
+              {dates.map((date) => <DateHeader key={date} date={date} />)}
             </tr>
           </thead>
           <tbody>
@@ -83,7 +75,7 @@ export function AvailabilityTable({ ws, node }: { ws: Workspace; node: TreeNode 
       <div className="detail" aria-live="polite">
         {row && cell && picked ? (
           <>
-            <strong>{row.resource.name} · {shortDay(picked.date)} {formatDate(picked.date)} · {cell.slot.name} ({cell.slot.start}–{cell.slot.end})</strong>
+            <strong>{row.resource.name} · {formatSlotDate(picked.date)} · {cell.slot.name} ({cell.slot.start}–{cell.slot.end})</strong>
             {cell.denials.length === 0 ? <p>Available: no rule blocks it.</p> : (
               <ul>
                 {cell.denials.map((d) => <li key={`${d.source.id}-${d.ruleId}`}>{d.text} <small>rule from {d.source.name}</small></li>)}

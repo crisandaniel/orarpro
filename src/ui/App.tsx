@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { cleanDemands } from '../engine/demand'
 import { pathTo } from '../engine/tree'
 import type { Workspace } from '../engine/types'
 import { parseWorkspace, periodError } from '../engine/validate'
 import { AvailabilityTable } from './AvailabilityTable'
+import { DemandPage } from './DemandPage'
 import { overview, resolve, resolveScope, scopes, type Location } from './navigation'
 import { NodeCard } from './NodeCard'
 import { ResourcesPage } from './ResourcesPage'
@@ -13,6 +15,7 @@ import { TypePage } from './TypePage'
 
 export function App() {
   const [ws, setWs] = useState(load)
+  const change = (next: Workspace) => setWs(cleanDemands(next))
   const [location, setLocation] = useState<Location>(overview('demo-restaurant'))
   const [scopeId, setScopeId] = useState('demo-restaurant')
   const [period, setPeriod] = useState({ start: ws.calendar.start, end: ws.calendar.end })
@@ -46,6 +49,15 @@ export function App() {
     if ('errors' in result) setImportErrors(result.errors)
     else if (window.confirm('Replace everything in the app with the selected file?')) replace(result.workspace)
   }
+
+  const periodInput = (
+    <div className="period">
+      <input aria-label="Period start" type="date" value={period.start} onChange={(e) => changePeriod({ start: e.target.value })} />
+      <span>–</span>
+      <input aria-label="Period end" type="date" value={period.end} onChange={(e) => changePeriod({ end: e.target.value })} />
+      {badPeriod && <span className="field-error" role="alert">{badPeriod}</span>}
+    </div>
+  )
 
   return (
     <div className="layout">
@@ -98,25 +110,21 @@ export function App() {
         {section.page !== 'overview' && (
           <p className="crumbs">{pathTo(ws, node.id).slice(1).map((n) => n.name).join(' / ')}{section.page === 'type' && ' / Resources'}</p>
         )}
-        {section.page === 'resources' && <ResourcesPage key={node.id} ws={ws} org={node} onChange={setWs} onOpenType={openType} />}
-        {section.page === 'slots' && <SlotsPage key={node.id} ws={ws} org={node} onChange={setWs} />}
+        {section.page === 'resources' && <ResourcesPage key={node.id} ws={ws} org={node} onChange={change} onOpenType={openType} />}
+        {section.page === 'slots' && <SlotsPage key={node.id} ws={ws} org={node} onChange={change} />}
+        {section.page === 'demand' && <DemandPage key={node.id} ws={ws} org={node} period={periodInput} onChange={change} />}
         {section.page === 'type' && (
           <TypePage
             key={`${node.id}-${section.typeId}`} ws={ws} org={node} type={ws.resourceTypes.find((t) => t.id === section.typeId)!}
-            onChange={setWs}
+            onChange={change}
           />
         )}
-        {section.page === 'overview' && <NodeCard key={node.id} ws={ws} node={node} onChange={setWs} onSelect={(id) => setLocation(overview(id))} />}
+        {section.page === 'overview' && <NodeCard key={node.id} ws={ws} node={node} onChange={change} onSelect={(id) => setLocation(overview(id))} />}
         {section.page === 'overview' && <section className="card">
           <div className="node-head">
             <h2>Availability: {node.name}</h2>
-            <div className="period">
-              <input aria-label="Period start" type="date" value={period.start} onChange={(e) => changePeriod({ start: e.target.value })} />
-              <span>–</span>
-              <input aria-label="Period end" type="date" value={period.end} onChange={(e) => changePeriod({ end: e.target.value })} />
-            </div>
+            {periodInput}
           </div>
-          {badPeriod && <p className="field-error" role="alert">{badPeriod}</p>}
           <AvailabilityTable ws={ws} node={node} />
         </section>}
       </main>

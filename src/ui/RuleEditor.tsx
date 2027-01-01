@@ -1,24 +1,26 @@
 import { useState } from 'react'
-import { DAY_LABELS, describeRule, ruleError } from '../engine/rules'
+import { describeRule, formatDays, ruleError, WEEK } from '../engine/rules'
 import type { Day, Rule, When } from '../engine/types'
 import { newId } from './storage'
+import { Toggles } from './Toggles'
 
-type Condition = keyof When
+/** "day" still works in saved data, but "days" covers it. */
+type Condition = Exclude<keyof When, 'day'>
 
 const CHOICES: Record<Condition, string> = {
   weekend: 'on weekends',
   holiday: 'on public holidays',
-  day: 'on a day of the week',
+  days: 'on some days of the week',
   date: 'on a date',
   dates: 'in a period, e.g. vacation',
   time: 'between certain hours',
 }
 
 /** What a condition starts with when it is added to the form. */
-const INITIAL: Required<When> = {
+const INITIAL: Required<Omit<When, 'day'>> = {
   weekend: true,
   holiday: true,
-  day: 'mon',
+  days: [],
   date: '',
   dates: { from: '', to: '' },
   time: { from: '22:00', to: '08:00' },
@@ -88,13 +90,14 @@ function ConditionInput({ condition, when, onChange }: { condition: Condition; w
     case 'weekend':
     case 'holiday':
       return <>{CHOICES[condition]}</>
-    case 'day':
+    case 'days':
       return (
         <>
           on
-          <select aria-label="Day" value={when.day} onChange={(e) => onChange({ day: e.target.value as Day })}>
-            {Object.entries(DAY_LABELS).map(([key, label]) => <option key={key} value={key}>{label}s</option>)}
-          </select>
+          <Toggles
+            label="Days" options={WEEK.map((value) => ({ value, text: formatDays([value]).slice(0, 3) }))}
+            selected={when.days!} onChange={(days) => onChange({ days: days as Day[] })}
+          />
         </>
       )
     case 'date':

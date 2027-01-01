@@ -27,5 +27,6 @@
     {"id": "ion", "nodeId": "ou-kitchen", "typeId": "t-employee", "name": "Ion", "tags": {"role": ["cook"], "level": ["junior"]}, "rules": []},
     {"id": "popescu", "nodeId": "demo-school", "typeId": "t-teacher", "name": "Mr. Popescu", "tags": {"subject": ["chemistry", "physics"], "contract": ["full-time"]}, "rules": [{"id": "r-popescu", "type": "deny", "when": {"time": {"from": "08:00", "to": "09:00"}}}]},
     {"id": "lab", "nodeId": "demo-school", "typeId": "t-room", "name": "Chemistry lab", "tags": {"kind": ["chemistry lab"]}, "rules": []}
-  ]
+  ],
+  "demands": []
 }

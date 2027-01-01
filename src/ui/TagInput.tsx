@@ -1,4 +1,5 @@
 import type { TagDef } from '../engine/types'
+import { Toggles } from './Toggles'
 
 interface Props {
   owner: string
@@ -21,15 +22,9 @@ export function TagInput({ owner, tag, values, onChange }: Props) {
     )
   }
   return (
-    <div className="multi" role="group" aria-label={`${tag.key} of ${owner}`}>
+    <div className="form-row">
       {tag.key}
-      {tag.values.map((v) => (
-        <button
-          key={v} type="button" aria-pressed={values.includes(v)}
-          // Keeps the order from the type, whatever the order of the clicks.
-          onClick={() => onChange(tag.values.filter((x) => (x === v ? !values.includes(v) : values.includes(x))))}
-        >{v}</button>
-      ))}
+      <Toggles label={`${tag.key} of ${owner}`} options={tag.values.map((value) => ({ value }))} selected={values} onChange={onChange} />
     </div>
   )
 }

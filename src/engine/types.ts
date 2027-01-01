@@ -7,6 +7,7 @@ export interface When {
   weekend?: true
   holiday?: true
   day?: Day
+  days?: Day[]
   date?: string // YYYY-MM-DD
   dates?: { from: string; to: string } // YYYY-MM-DD, both ends included
   time?: { from: string; to: string } // HH:MM, may cross midnight
@@ -68,6 +69,24 @@ export interface Resource {
   rules: Rule[]
 }
 
+/**
+ * How many resources are needed in some slots, and of what kind. Asked for by a node, and then filled from
+ * the resources under it, or by a resource (a machine that needs operators), and then filled from its
+ * organization. Unlike rules, demand is not inherited.
+ */
+export interface Demand {
+  id: string
+  owner: { kind: 'node' | 'resource'; id: string }
+  slotIds: string[]
+  /** Empty = every day. */
+  days: Day[]
+  typeId: string
+  /** Accepted values per tag. Tags that are missing don't matter. */
+  tags: Record<string, string[]>
+  min: number
+  ideal: number
+}
+
 export interface Workspace {
   version: 2
   calendar: { country: 'RO'; start: string; end: string }
@@ -75,4 +94,5 @@ export interface Workspace {
   slots: Slot[]
   resourceTypes: ResourceType[]
   resources: Resource[]
+  demands: Demand[]
 }

@@ -3,12 +3,26 @@
 import { dateRange } from './calendar'
 import { blocks, describeRule } from './rules'
 import { pathTo, subtreeIds } from './tree'
-import type { Resource, Rule, Slot, Workspace } from './types'
+import type { Resource, Rule, Slot, TreeNode, Workspace } from './types'
 
 export interface Denial {
   ruleId: string
   source: { kind: 'node' | 'slot' | 'resource'; id: string; name: string }
   text: string
+}
+
+/** Every rule that blocks a node, or a resource on it, in a slot on a date. From the top down. */
+export function denialsFor(path: TreeNode[], slot: Slot, date: string, resource?: Resource): Denial[] {
+  const sources: { source: Denial['source']; rules: Rule[] }[] = [
+    ...path.map((n) => ({ source: { kind: 'node' as const, id: n.id, name: n.name }, rules: n.rules })),
+    { source: { kind: 'slot', id: slot.id, name: slot.name }, rules: slot.rules },
+  ]
+  if (resource) sources.push({ source: { kind: 'resource', id: resource.id, name: resource.name }, rules: resource.rules })
+  return sources.flatMap(({ source, rules }) =>
+    rules
+      .filter((rule) => blocks(rule, { date, slot }))
+      .map((rule) => ({ ruleId: rule.id, source, text: describeRule(rule) })),
+  )
 }
 
 export interface SlotAvailability {
@@ -37,21 +51,7 @@ export function availability(ws: Workspace, nodeId: string): ResourceAvailabilit
       resource,
       days: dates.map((date) => ({
         date,
-        slots: slots.map((slot) => {
-          const sources: { source: Denial['source']; rules: Rule[] }[] = [
-            ...path.map((n) => ({ source: { kind: 'node' as const, id: n.id, name: n.name }, rules: n.rules })),
-            { source: { kind: 'slot', id: slot.id, name: slot.name }, rules: slot.rules },
-            { source: { kind: 'resource', id: resource.id, name: resource.name }, rules: resource.rules },
-          ]
-          return {
-            slot,
-            denials: sources.flatMap(({ source, rules }) =>
-              rules
-                .filter((rule) => blocks(rule, { date, slot }))
-                .map((rule) => ({ ruleId: rule.id, source, text: describeRule(rule) })),
-            ),
-          }
-        }),
+        slots: slots.map((slot) => ({ slot, denials: denialsFor(path, slot, date, resource) })),
       })),
     }
   })

@@ -10,15 +10,29 @@ const patchType = (ws: Workspace, typeId: string, patch: (type: ResourceType) =>
 const patchTag = (ws: Workspace, typeId: string, key: string, patch: (tag: TagDef) => TagDef) =>
   patchType(ws, typeId, (type) => ({ ...type, tags: type.tags.map((t) => (t.key === key ? patch(t) : t)) }))
 
-const patchResources = (ws: Workspace, typeId: string, patch: (tags: Resource['tags']) => Resource['tags']): Workspace => ({
+type Tags = Record<string, string[]>
+
+const patchResources = (ws: Workspace, typeId: string, patch: (tags: Tags) => Tags): Workspace => ({
   ...ws,
   resources: ws.resources.map((r) => (r.typeId === typeId ? { ...r, tags: patch(r.tags) } : r)),
+})
+
+/** For changes that also affect what the demands ask for. */
+const patchUsers = (ws: Workspace, typeId: string, patch: (tags: Tags) => Tags): Workspace => ({
+  ...patchResources(ws, typeId, patch),
+  demands: ws.demands.map((d) => (d.typeId === typeId ? { ...d, tags: patch(d.tags) } : d)),
 })
 
 export const resourcesOf = (ws: Workspace, typeId: string) => ws.resources.filter((r) => r.typeId === typeId)
 
 export const resourcesWith = (ws: Workspace, typeId: string, key: string, value: string) =>
   resourcesOf(ws, typeId).filter((r) => r.tags[key]?.includes(value))
+
+export const demandsOf = (ws: Workspace, typeId: string) => ws.demands.filter((d) => d.typeId === typeId)
+
+/** How many resources and demands use a value. */
+export const valueUses = (ws: Workspace, typeId: string, key: string, value: string) =>
+  resourcesWith(ws, typeId, key, value).length + demandsOf(ws, typeId).filter((d) => d.tags[key]?.includes(value)).length
 
 /** Existing resources get the default value, so it is required as soon as the type has resources. */
 export function addTag(ws: Workspace, typeId: string, tag: TagDef): Workspace {
@@ -30,12 +44,12 @@ export function addTag(ws: Workspace, typeId: string, tag: TagDef): Workspace {
 
 export function removeTag(ws: Workspace, typeId: string, key: string): Workspace {
   const next = patchType(ws, typeId, (type) => ({ ...type, tags: type.tags.filter((t) => t.key !== key) }))
-  return patchResources(next, typeId, (tags) => Object.fromEntries(Object.entries(tags).filter(([k]) => k !== key)))
+  return patchUsers(next, typeId, (tags) => Object.fromEntries(Object.entries(tags).filter(([k]) => k !== key)))
 }
 
 export function renameTag(ws: Workspace, typeId: string, from: string, to: string): Workspace {
   const next = patchTag(ws, typeId, from, (tag) => ({ ...tag, key: to }))
-  return patchResources(next, typeId, (tags) => Object.fromEntries(Object.entries(tags).map(([k, v]) => [k === from ? to : k, v])))
+  return patchUsers(next, typeId, (tags) => Object.fromEntries(Object.entries(tags).map(([k, v]) => [k === from ? to : k, v])))
 }
 
 /** Changes whether several values are allowed, or which one is the default. */
@@ -48,7 +62,7 @@ export const addValue = (ws: Workspace, typeId: string, key: string, value: stri
 const swap = (from: string, to: string) => (values: string[]) => [...new Set(values.map((v) => (v === from ? to : v)))]
 
 /**
- * Turns one value into another, both in the type and on its resources. If the new value already
+ * Turns one value into another, in the type, on its resources and in demands. If the new value already
  * exists the two are merged, which is also how a value in use gets removed.
  */
 export function replaceValue(ws: Workspace, typeId: string, key: string, from: string, to: string): Workspace {
@@ -57,12 +71,12 @@ export function replaceValue(ws: Workspace, typeId: string, key: string, from: s
     values: swap(from, to)(tag.values),
     default: tag.default === from ? to : tag.default,
   }))
-  return patchResources(next, typeId, (tags) => ({ ...tags, [key]: swap(from, to)(tags[key]) }))
+  return patchUsers(next, typeId, (tags) => (tags[key] ? { ...tags, [key]: swap(from, to)(tags[key]) } : tags))
 }
 
-/** Removes a value no resource uses. For one in use, call replaceValue. */
+/** Removes a value nothing uses. For one in use, call replaceValue. */
 export function removeValue(ws: Workspace, typeId: string, key: string, value: string): Workspace {
-  if (resourcesWith(ws, typeId, key, value).length > 0) throw new Error('The value is in use')
+  if (valueUses(ws, typeId, key, value) > 0) throw new Error('The value is in use')
   return patchTag(ws, typeId, key, (tag) => ({
     ...tag,
     values: tag.values.filter((v) => v !== value),

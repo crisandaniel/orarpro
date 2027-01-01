@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  addTag, addValue, removeTag, removeValue, renameTag, replaceValue, resourcesOf, resourcesWith, setTagOptions,
+  addTag, addValue, demandsOf, removeTag, removeValue, renameTag, replaceValue, resourcesOf, setTagOptions, valueUses,
 } from '../engine/resourceTypes'
 import type { ResourceType, TagDef, Workspace } from '../engine/types'
 import { Field } from './Field'
@@ -33,11 +33,12 @@ function TagItem({ ws, type, tag, onChange }: TypeProps & { tag: TagDef }) {
   const [removing, setRemoving] = useState<string | null>(null)
   const [replacement, setReplacement] = useState('')
   const label = `${type.name} ${tag.key}`
+  const unused = resourcesOf(ws, type.id).length + demandsOf(ws, type.id).length === 0
   const used = resourcesOf(ws, type.id).length
   const severalInUse = resourcesOf(ws, type.id).some((r) => r.tags[tag.key].length > 1)
 
   function startRemoving(value: string) {
-    if (resourcesWith(ws, type.id, tag.key, value).length === 0) return onChange(removeValue(ws, type.id, tag.key, value))
+    if (valueUses(ws, type.id, tag.key, value) === 0) return onChange(removeValue(ws, type.id, tag.key, value))
     setRemoving(value)
     setReplacement('')
   }
@@ -71,7 +72,7 @@ function TagItem({ ws, type, tag, onChange }: TypeProps & { tag: TagDef }) {
         </label>
         <button
           className="icon" aria-label={`Delete tag ${label}`}
-          onClick={() => (used === 0 || window.confirm(`Delete "${tag.key}" from ${type.name} and from its ${used} resources?`)) && onChange(removeTag(ws, type.id, tag.key))}
+          onClick={() => (unused || window.confirm(`Delete "${tag.key}" from ${type.name}, from its ${used} resources and from demand?`)) && onChange(removeTag(ws, type.id, tag.key))}
         >×</button>
       </div>
       <div className="rules">
@@ -96,7 +97,7 @@ function TagItem({ ws, type, tag, onChange }: TypeProps & { tag: TagDef }) {
           onChange(replaceValue(ws, type.id, tag.key, removing, replacement))
           setRemoving(null)
         }}>
-          <span>“{removing}” is used by {resourcesWith(ws, type.id, tag.key, removing).length}. Replace with</span>
+          <span>“{removing}” is used {valueUses(ws, type.id, tag.key, removing)} times, in resources and demand. Replace with</span>
           <select aria-label="Replacement value" value={replacement} onChange={(e) => setReplacement(e.target.value)}>
             <option value="">choose…</option>
             {tag.values.filter((v) => v !== removing).map((v) => <option key={v}>{v}</option>)}

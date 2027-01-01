@@ -2,9 +2,9 @@
 
 import { addDays, isDate, isTime } from './calendar'
 import { tagsError } from './resourceTypes'
-import { ruleError } from './rules'
+import { ruleError, WEEK } from './rules'
 import { canHoldResources, typesFor } from './tree'
-import type { Workspace } from './types'
+import type { Demand, Workspace } from './types'
 
 /** Longest period shown, so the table stays usable. */
 export const MAX_DAYS = 62
@@ -37,10 +37,10 @@ function tagDefsError(tags: unknown): string | null {
 export function validate(data: unknown): string[] {
   if (!isObject(data)) return ['Not an OrarPro file.']
   if (data.version !== 2) return [`This version of OrarPro reads files with "version": 2, this one has ${String(data.version)}.`]
-  const { calendar, nodes, slots, resourceTypes, resources } = data as Raw
+  const { calendar, nodes, slots, resourceTypes, resources, demands } = data as Raw
   if (!isObject(calendar) || calendar.country !== 'RO') return ['The calendar is missing or its country is not "RO".']
-  if (![nodes, slots, resourceTypes, resources].every((list) => Array.isArray(list) && list.every(isObject))) {
-    return ['"nodes", "slots", "resourceTypes" and "resources" must be lists of objects.']
+  if (![nodes, slots, resourceTypes, resources, demands].every((list) => Array.isArray(list) && list.every(isObject))) {
+    return ['"nodes", "slots", "resourceTypes", "resources" and "demands" must be lists of objects.']
   }
 
   const errors: string[] = []
@@ -99,7 +99,39 @@ export function validate(data: unknown): string[] {
       : tagsError(type, resource.tags)
     if (error) errors.push(`"${resource.name}": ${error}`)
   }
+  for (const demand of ws.demands) {
+    const error = ids.has(demand.id) ? 'duplicate id' : demandError(ws, demand)
+    if (error) errors.push(`Demand ${String(demand.id)}: ${error}`)
+    ids.add(demand.id)
+  }
   return errors
+}
+
+const isCount = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 999
+
+/** The problem with a demand, or null. Also used by the form, before saving. */
+export function demandError(ws: Workspace, demand: Demand): string | null {
+  const { id, owner, slotIds, days, typeId, tags, min, ideal } = demand
+  if (!isText(id)) return 'missing id'
+  if (!isObject(owner) || !['node', 'resource'].includes(owner.kind)) return 'missing owner'
+  const owners = owner.kind === 'node' ? ws.nodes.filter((n) => canHoldResources(ws, n.id)) : ws.resources
+  if (!owners.some((o) => o.id === owner.id)) return 'the owner does not exist or is not inside an organization'
+  if (!Array.isArray(slotIds) || slotIds.length === 0) return 'choose at least one slot'
+  if (new Set(slotIds).size !== slotIds.length || !slotIds.every((s) => ws.slots.some((x) => x.id === s))) return 'unknown or duplicate slot'
+  if (!Array.isArray(days) || new Set(days).size !== days.length || !days.every((d) => WEEK.includes(d))) return 'invalid days'
+  const type = ws.resourceTypes.find((t) => t.id === typeId)
+  if (!type) return 'unknown resource type'
+  if (!isObject(tags)) return 'missing tags'
+  for (const [key, values] of Object.entries(tags)) {
+    const accepted = type.tags.find((t) => t.key === key)?.values
+    if (!accepted) return `"${key}" is not a tag of ${type.name}`
+    if (!Array.isArray(values) || values.length === 0 || new Set(values).size !== values.length || !values.every((v) => accepted.includes(v))) {
+      return `invalid values for "${key}"`
+    }
+  }
+  if (!isCount(min) || !isCount(ideal) || ideal < 1) return 'the numbers must be whole, and the ideal at least 1'
+  if (ideal < min) return 'the ideal cannot be lower than the minimum'
+  return null
 }
 
 export function parseWorkspace(json: string): { workspace: Workspace } | { errors: string[] } {
@@ -109,6 +141,8 @@ export function parseWorkspace(json: string): { workspace: Workspace } | { error
   } catch {
     return { errors: ['The file is not valid JSON.'] }
   }
+  // Files saved before demand existed.
+  if (isObject(data) && data.version === 2 && data.demands === undefined) data.demands = []
   const errors = validate(data)
   return errors.length ? { errors } : { workspace: data as Workspace }
 }
