@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { availability } from '../src/engine/availability'
 import { orthodoxEaster, romanianHolidays, timesOverlap } from '../src/engine/calendar'
 import { ruleError } from '../src/engine/rules'
-import { moveNode, removeNode } from '../src/engine/tree'
+import { canHoldResources, moveNode, removeNode } from '../src/engine/tree'
 import type { Rule, Workspace } from '../src/engine/types'
 import { parseWorkspace, validate } from '../src/engine/validate'
 import example from '../src/example.json'
@@ -75,6 +75,15 @@ describe('tree', () => {
     const ws = removeNode(fresh(), 'ou-restaurants')
     expect(ws.resources.map((r) => r.id)).toEqual(['popescu', 'lab'])
     expect(validate(ws)).toEqual([])
+  })
+  it('only lets OUs inside an organization hold resources', () => {
+    const allowed = fresh().nodes.filter((n) => canHoldResources(fresh(), n.id)).map((n) => n.name)
+    expect(allowed).toEqual(['Kitchen', 'Dining room', 'Teachers', 'Rooms'])
+  })
+  it('lists resources in tree order, so each OU stays together', () => {
+    const ws = fresh()
+    ws.resources.push({ id: 'dan', nodeId: 'ou-kitchen', name: 'Dan', tags: {}, rules: [] })
+    expect(availability(ws, 'root').map((r) => r.resource.name)).toEqual(['Ion', 'Dan', 'Ana', 'Mr. Popescu', 'Chemistry lab'])
   })
   it('does not remove the root or create cycles', () => {
     const ws = fresh()

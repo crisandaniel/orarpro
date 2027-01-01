@@ -14,7 +14,9 @@
         { "id": "r-schools-weekend", "type": "deny", "when": { "weekend": true } },
         { "id": "r-schools-holidays", "type": "deny", "when": { "holiday": true } }
       ] },
-    { "id": "demo-school", "parentId": "ou-schools", "kind": "org", "name": "Demo School", "rules": [] }
+    { "id": "demo-school", "parentId": "ou-schools", "kind": "org", "name": "Demo School", "rules": [] },
+    { "id": "ou-teachers", "parentId": "demo-school", "kind": "ou", "name": "Teachers", "rules": [] },
+    { "id": "ou-rooms", "parentId": "demo-school", "kind": "ou", "name": "Rooms", "rules": [] }
   ],
   "slots": [
     { "id": "s-morning", "nodeId": "demo-restaurant", "name": "Morning", "start": "08:00", "end": "16:00", "rules": [] },
@@ -28,8 +30,8 @@
     { "id": "ana", "nodeId": "ou-dining", "name": "Ana", "tags": { "role": "waiter" },
       "rules": [{ "id": "r-ana", "type": "deny", "when": { "day": "mon" } }] },
     { "id": "ion", "nodeId": "ou-kitchen", "name": "Ion", "tags": { "role": "cook" }, "rules": [] },
-    { "id": "popescu", "nodeId": "demo-school", "name": "Mr. Popescu", "tags": { "type": "teacher", "subject": "chemistry" },
+    { "id": "popescu", "nodeId": "ou-teachers", "name": "Mr. Popescu", "tags": { "type": "teacher", "subject": "chemistry" },
       "rules": [{ "id": "r-popescu", "type": "deny", "when": { "time": { "from": "08:00", "to": "09:00" } } }] },
-    { "id": "lab", "nodeId": "demo-school", "name": "Chemistry lab", "tags": { "type": "room" }, "rules": [] }
+    { "id": "lab", "nodeId": "ou-rooms", "name": "Chemistry lab", "tags": { "type": "room" }, "rules": [] }
   ]
 }

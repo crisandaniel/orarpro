@@ -22,12 +22,12 @@ export interface ResourceAvailability {
   days: { date: string; slots: SlotAvailability[] }[]
 }
 
-/** Availability of every resource under a node. A single deny is enough to block. */
+/** Availability of every resource under a node, in tree order. A single deny is enough to block. */
 export function availability(ws: Workspace, nodeId: string): ResourceAvailability[] {
-  const scope = subtreeIds(ws, nodeId)
+  const resources = [...subtreeIds(ws, nodeId)].flatMap((id) => ws.resources.filter((r) => r.nodeId === id))
   const dates = dateRange(ws.calendar.start, ws.calendar.end)
 
-  return ws.resources.filter((r) => scope.has(r.nodeId)).map((resource) => {
+  return resources.map((resource) => {
     const path = pathTo(ws, resource.nodeId)
     const slots = path
       .flatMap((node) => ws.slots.filter((s) => s.nodeId === node.id))

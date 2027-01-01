@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { describeRule } from '../engine/rules'
-import { moveNode, pathTo, removeNode, subtreeIds } from '../engine/tree'
+import { canHoldResources, moveNode, pathTo, removeNode, subtreeIds } from '../engine/tree'
 import type { Resource, Slot, TreeNode, Workspace } from '../engine/types'
 import { RuleEditor } from './RuleEditor'
 import { newId } from './storage'
@@ -60,6 +60,8 @@ export function NodePanel({ ws, node, onChange, onSelect }: Props) {
   const slots = ws.slots.filter((s) => s.nodeId === node.id)
   const resources = ws.resources.filter((r) => r.nodeId === node.id)
   const below = subtreeIds(ws, node.id)
+  const canHold = canHoldResources(ws, node.id)
+  const ousBelow = ws.nodes.filter((n) => n.id !== node.id && below.has(n.id) && canHoldResources(ws, n.id))
 
   const patchNode = (patch: Partial<TreeNode>) =>
     onChange({ ...ws, nodes: ws.nodes.map((n) => (n.id === node.id ? { ...n, ...patch } : n)) })
@@ -156,6 +158,22 @@ export function NodePanel({ ws, node, onChange, onSelect }: Props) {
 
         <section className="card">
           <h2>Resources</h2>
+          {!canHold && (ousBelow.length > 0 ? (
+            <ul className="ou-links">
+              {ousBelow.map((ou) => (
+                <li key={ou.id}>
+                  <button onClick={() => onSelect(ou.id)}>
+                    {pathTo(ws, ou.id).slice(ancestors.length + 1).map((n) => n.name).join(' / ')}
+                    <small>{ws.resources.filter((r) => r.nodeId === ou.id).length}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="empty">
+              {node.kind === 'org' ? 'Add an OU first (e.g. Kitchen, Teachers), then add resources to it.' : 'Resources live in the OUs of an organization.'}
+            </p>
+          ))}
           {resources.map((resource) => (
             <div key={resource.id} className="item">
               <div className="item-head">
@@ -173,11 +191,11 @@ export function NodePanel({ ws, node, onChange, onSelect }: Props) {
               <RuleEditor owner={resource.name} rules={resource.rules} onChange={(rules) => patchResource(resource.id, { rules })} />
             </div>
           ))}
-          <form className="add" onSubmit={(e) => { e.preventDefault(); addResource() }}>
+          {canHold && <form className="add" onSubmit={(e) => { e.preventDefault(); addResource() }}>
             <input aria-label="New resource name" placeholder="e.g. Ana" value={newResource.name} onChange={(e) => setNewResource({ ...newResource, name: e.target.value })} />
             <input aria-label="New resource tags" placeholder="role: waiter" value={newResource.tags} onChange={(e) => setNewResource({ ...newResource, tags: e.target.value })} />
             <button className="primary" disabled={!newResource.name.trim()}>Add</button>
-          </form>
+          </form>}
         </section>
       </div>
     </>

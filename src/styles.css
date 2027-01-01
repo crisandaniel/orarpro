@@ -73,12 +73,17 @@ main { padding: 20px; display: grid; gap: 16px; align-content: start; }
 .inherited-item { color: var(--muted); }
 .add input:not([type='time']) { flex: 1 1 110px; }
 
+.ou-links { display: grid; gap: 6px; }
+.ou-links button { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; }
+
 .table-scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
 th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; vertical-align: top; white-space: nowrap; }
 thead th { font-weight: 500; }
 thead th.off { background: var(--page); color: var(--muted); }
 tr > th:first-child { position: sticky; left: 0; background: #fff; font-weight: 500; z-index: 1; }
+tr.group > th:first-child { position: static; background: var(--primary-soft); color: var(--primary-dark); font-size: 12px; padding: 5px 8px; }
+.group span { position: sticky; left: 8px; }
 .slot { display: block; width: 100%; padding: 3px 8px; margin-bottom: 4px; font-size: 12px; border-radius: 6px; text-align: left; }
 .slot.free, .slot.free:hover { background: var(--ok-soft); border-color: var(--ok-line); color: var(--ok); }
 .slot.blocked, .slot.blocked:hover { background: var(--page); color: var(--muted); text-decoration: line-through; }

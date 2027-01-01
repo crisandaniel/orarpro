@@ -14,12 +14,15 @@ export function pathTo(ws: Workspace, nodeId: string): TreeNode[] {
 
 export const childrenOf = (ws: Workspace, nodeId: string) => ws.nodes.filter((n) => n.parentId === nodeId)
 
-/** The ids of the node and of every node below it. */
+/** The ids of the node and of every node below it, in the order the tree shows them. */
 export function subtreeIds(ws: Workspace, nodeId: string): Set<string> {
-  const ids = new Set([nodeId])
-  // Iterating a Set with for...of also visits items added along the way.
-  for (const id of ids) for (const child of childrenOf(ws, id)) ids.add(child.id)
-  return ids
+  return new Set([nodeId, ...childrenOf(ws, nodeId).flatMap((child) => [...subtreeIds(ws, child.id)])])
+}
+
+/** Resources are defined in the OUs of an organization, not on the organization or above it. */
+export function canHoldResources(ws: Workspace, nodeId: string): boolean {
+  const path = pathTo(ws, nodeId)
+  return path.at(-1)?.kind === 'ou' && path.some((n) => n.kind === 'org')
 }
 
 /** Removes the node and everything below it. The root cannot be removed. */

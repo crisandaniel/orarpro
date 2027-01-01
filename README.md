@@ -21,7 +21,7 @@ With Docker: `docker compose up --build`, then http://localhost:8080
 
 - **Node** (`root`, `ou`, `org`): the tree. Rules are inherited from the top down.
 - **Slot**: a time range that applies to everything under its node.
-- **Resource**: a person, a room, anything. It has free-form tags.
+- **Resource**: a person, a room, anything. It lives in an OU of an organization and has free-form tags.
 - **Rule**: can be attached to a node, a slot or a resource. A single `deny` is enough to block.
 
 Full example: [`src/example.json`](src/example.json). Exports use the same format.
